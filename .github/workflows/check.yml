@@ -1,0 +1,14 @@
+name: tmp build check
+on: push
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - run: ls /Applications | grep -i xcode; xcodebuild -version
+      - run: xcodebuild -list -project Habits.xcodeproj
+      - run: xcodebuild -project Habits.xcodeproj -scheme Habits -destination 'generic/platform=iOS Simulator' -configuration Debug build CODE_SIGNING_ALLOWED=NO | tail -40
+        shell: bash -o pipefail {0}
+      - run: xcodebuild -project Habits.xcodeproj -scheme Habits -destination 'generic/platform=iOS' -configuration Release build CODE_SIGNING_ALLOWED=NO | tail -20
+        shell: bash -o pipefail {0}
+      - run: find ~/Library/Developer/Xcode/DerivedData -name Info.plist -path '*Debug-iphonesimulator/Habits.app/*' -exec plutil -p {} \;
