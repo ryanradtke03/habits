@@ -10,9 +10,24 @@
 		A1B2C3D4E5F6A7B8C9D0E101 /* Habits.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Habits.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		A1B2C3D4E5F6A7B8C9D0E111 /* Exceptions for "Habits" folder in "Habits" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Core/.gitkeep,
+				DesignSystem/.gitkeep,
+				Spaces/Gym/.gitkeep,
+			);
+			target = A1B2C3D4E5F6A7B8C9D0E106 /* Habits */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		A1B2C3D4E5F6A7B8C9D0E102 /* Habits */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				A1B2C3D4E5F6A7B8C9D0E111 /* Exceptions for "Habits" folder in "Habits" target */,
+			);
 			path = Habits;
 			sourceTree = "<group>";
 		};
