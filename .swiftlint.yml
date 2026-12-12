@@ -1,0 +1,23 @@
+included:
+  - Habits
+excluded:
+  - DerivedData
+  - .build
+
+disabled_rules:
+  - trailing_comma   # swift-format owns comma style
+
+opt_in_rules:
+  - empty_count
+  - first_where
+  - sorted_imports
+  - closure_spacing
+  - contains_over_first_not_nil
+
+line_length:
+  warning: 120
+  error: 160
+  ignores_urls: true
+
+identifier_name:
+  excluded: [id, x, y]
