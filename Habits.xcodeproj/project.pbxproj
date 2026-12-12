@@ -53,7 +53,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "# Lints formatting on every build; warnings show in Xcode.\n# Reformat with: xcrun swift-format format --in-place --recursive Habits\nif xcrun --find swift-format >/dev/null 2>&1; then\n  xcrun swift-format lint --recursive --parallel \"${SRCROOT}/Habits\" || true\nelse\n  echo \"warning: swift-format not found in this Xcode\"\nfi\n";
+			shellScript = "# Lints formatting on every build; warnings show in Xcode.\n# Reformat with: xcrun swift-format format --in-place --recursive Habits\nif xcrun --find swift-format >/dev/null 2>&1; then\n  xcrun swift-format lint --recursive --parallel \"${SRCROOT}/Habits\" || echo \"warning: swift-format lint failed to run\"\nelse\n  echo \"warning: swift-format not found in this Xcode\"\nfi\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
@@ -244,6 +244,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = Y2VN9N6UTP;
 				ENABLE_PREVIEWS = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Habits;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -280,6 +281,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = Y2VN9N6UTP;
 				ENABLE_PREVIEWS = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Habits;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
