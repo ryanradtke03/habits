@@ -9,5 +9,6 @@ jobs:
       - run: |
           xcodebuild -project Habits.xcodeproj -scheme Habits -destination 'generic/platform=iOS Simulator' \
             -skipPackagePluginValidation -skipMacroValidation build CODE_SIGNING_ALLOWED=NO > build.log 2>&1 && ec=0 || ec=$?
-          grep -E "warning:|error:|BUILD (SUCCEEDED|FAILED)|SwiftLint|swift-format|Sandbox" build.log | sort -u | head -80; echo ---; grep -A15 "PhaseScriptExecution swift" build.log | head -40
+          grep -E "warning:|error:|BUILD (SUCCEEDED|FAILED)|SwiftLint|swift-format|Sandbox" build.log | sort -u | head -80; echo ---; awk '/PhaseScriptExecution swift/{f=1} f&&/^$/{exit} f' build.log | grep -v "export " | head -40
+          echo --- direct; xcrun swift-format lint --recursive Habits; echo exit=$?
           exit $ec
