@@ -8,6 +8,6 @@ jobs:
       - run: xcodebuild -version; xcrun swift-format --version || true
       - run: |
           xcodebuild -project Habits.xcodeproj -scheme Habits -destination 'generic/platform=iOS Simulator' \
-            -skipPackagePluginValidation -skipMacroValidation build CODE_SIGNING_ALLOWED=NO > build.log 2>&1; ec=$?
+            -skipPackagePluginValidation -skipMacroValidation build CODE_SIGNING_ALLOWED=NO > build.log 2>&1 && ec=0 || ec=$?
           grep -E "warning:|error:|BUILD (SUCCEEDED|FAILED)|SwiftLint|swift-format|Sandbox" build.log | sort -u | head -80
           exit $ec
