@@ -58,8 +58,12 @@ enum SessionHistory {
 
     /// How long a workout took, e.g. "1h 5m". Nil until it is finished.
     static func duration(of session: Session) -> String? {
-        guard let end = session.finishedAt else { return nil }
-        let seconds = max(0, end.timeIntervalSince(session.createdAt))
+        session.finishedAt.map { duration(from: session.createdAt, to: $0) }
+    }
+
+    /// The time between two moments, e.g. "1h 5m". Never negative.
+    static func duration(from start: Date, to end: Date) -> String {
+        let seconds = max(0, end.timeIntervalSince(start))
         return Duration.seconds(seconds).formatted(.units(allowed: [.hours, .minutes], width: .narrow))
     }
 }

@@ -203,6 +203,11 @@ final class HabitsUITests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         row.tap()
         XCTAssertTrue(app.navigationBars["BACK and BI"].waitForExistence(timeout: 5))
+
+        for text in ["Date, ", "Started, ", "Duration, ", "Pull-up", "Goal 4 × 8 · BW", "Set 1, 8 reps, bodyweight"] {
+            let element = app.descendants(matching: .any).matching(labelContaining: text).firstMatch
+            XCTAssertTrue(element.exists, text)
+        }
     }
 
     /// Drags from the left edge of the screen, like the system back gesture.
@@ -325,7 +330,8 @@ final class HabitsUITests: XCTestCase {
 
         app.open(URL(string: "habits://gym/session/00000000-0000-4000-8000-000000000000")!)
 
-        XCTAssertTrue(app.staticTexts["Workout not found"].waitForExistence(timeout: 5))
+        let notFound = app.staticTexts.matching(labelContaining: "Workout not found").firstMatch
+        XCTAssertTrue(notFound.waitForExistence(timeout: 5))
     }
 
     @MainActor

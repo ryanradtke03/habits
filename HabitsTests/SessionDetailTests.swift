@@ -1,0 +1,85 @@
+import Foundation
+import SwiftData
+import Testing
+
+@testable import Habits
+
+@MainActor
+struct SessionDetailTests {
+    let context: ModelContext
+    let store: GymStore
+
+    init() throws {
+        context = ModelContext(try AppModelContainer.inMemory())
+        store = GymStore(context: context)
+    }
+
+    private let start = Date(timeIntervalSince1970: 1_000_000)
+
+    /// Two groups and three exercises, inserted out of order.
+    private func makeSession() throws -> Session {
+        let session = Session(
+            title: "LEGS", createdAt: start, finishedAt: start.addingTimeInterval(3_600), status: .finished,
+            note: "Felt strong")
+        context.insert(session)
+        let accessories = SessionGroup(title: "Accessories", order: 1)
+        let main = SessionGroup(title: "Main", note: "Superset", order: 0)
+        session.groups = [accessories, main]
+        let press = SessionExercise(exerciseDef: nil, goalSets: 3, goalReps: 12, order: 0)
+        accessories.exercises = [press]
+        let dips = SessionExercise(
+            exerciseDef: ExerciseDef(movement: "Dips"), goalSets: 3, goalReps: 10, isBodyweight: true, order: 1)
+        let squat = SessionExercise(
+            exerciseDef: ExerciseDef(movement: "Squat", variant: "Front"), goalSets: 5, goalReps: 5, goalWeight: 225,
+            note: "Belt on", order: 0)
+        main.exercises = [dips, squat]
+        squat.sets = [
+            SetEntry(reps: 4, weight: 225, loggedAt: start.addingTimeInterval(300), note: "Grindy"),
+            SetEntry(reps: 5, weight: 222.5, loggedAt: start.addingTimeInterval(120)),
+        ]
+        dips.sets = [SetEntry(reps: 10, isBodyweight: true, loggedAt: start.addingTimeInterval(500))]
+        try store.save()
+        return session
+    }
+
+    @Test func copiesGroupsExercisesAndSetsInOrderWithTheirNotes() throws {
+        let detail = SessionDetail(try makeSession())
+
+        #expect(detail.title == "LEGS")
+        #expect(detail.note == "Felt strong")
+        #expect(detail.startedAt == start)
+        #expect(detail.groups.map(\.title) == ["Main", "Accessories"])
+        #expect(detail.groups.map(\.note) == ["Superset", ""])
+        #expect(detail.groups[0].exercises.map(\.name) == ["Squat (Front)", "Dips"])
+        #expect(detail.groups[0].exercises[0].note == "Belt on")
+        #expect(detail.groups[0].exercises[0].sets.map(\.reps) == [5, 4])
+        #expect(detail.groups[0].exercises[0].sets.map(\.note) == ["", "Grindy"])
+    }
+
+    @Test func anExerciseWhoseLibraryEntryIsGoneStillHasAName() throws {
+        let detail = SessionDetail(try makeSession())
+        #expect(detail.groups[1].exercises[0].name == "Deleted exercise")
+    }
+
+    @Test func goalsShowWeightBodyweightOrNeither() throws {
+        let detail = SessionDetail(try makeSession())
+        let goals = detail.groups.flatMap(\.exercises).map(\.goalText)
+        #expect(goals == ["Goal 5 × 5 · 225 lb", "Goal 3 × 10 · BW", "Goal 3 × 12"])
+    }
+
+    @Test func setsShowRepsAndWeight() throws {
+        let detail = SessionDetail(try makeSession())
+        var set = detail.groups[0].exercises[0].sets[0]
+        #expect(set.text == "5 × 222.5 lb")
+        #expect(set.accessibilityLabel(number: 1).hasPrefix("Set 1, 5 reps at 222.5 pounds, "))
+
+        set.weight = nil
+        #expect(set.text == "5 reps")
+        set.reps = 1
+        #expect(set.text == "1 rep")
+
+        let bodyweight = detail.groups[0].exercises[1].sets[0]
+        #expect(bodyweight.text == "10 × BW")
+        #expect(bodyweight.accessibilityLabel(number: 2).hasPrefix("Set 2, 10 reps, bodyweight, "))
+    }
+}
