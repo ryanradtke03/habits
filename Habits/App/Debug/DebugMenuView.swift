@@ -10,10 +10,33 @@
         @State private var seedSampleData = DebugFlags.seedSampleData
         @State private var confirmingReset = false
         @State private var status: String?
+        private let buildInfo = BuildInfo.current()
 
         var body: some View {
             NavigationStack {
                 Form {
+                    Section {
+                        LabeledContent(
+                            "Built",
+                            value: buildInfo.builtAt.formatted(date: .abbreviated, time: .shortened)
+                        )
+                        LabeledContent("Install expires") {
+                            Text(buildInfo.expiresAt.formatted(date: .abbreviated, time: .shortened))
+                                .foregroundStyle(buildInfo.daysRemaining() <= 1 ? .orange : .secondary)
+                        }
+                        LabeledContent("Days left", value: "\(buildInfo.daysRemaining())")
+                    } header: {
+                        Text("Build")
+                    } footer: {
+                        Text(
+                            buildInfo.expirySource == .provisioningProfile
+                                ? "From the provisioning profile. Run from Xcode again before then to reinstall. "
+                                    + "Reinstalling keeps your data."
+                                : "Estimated as build date + 7 days, because there is no provisioning profile "
+                                    + "(for example, in the simulator)."
+                        )
+                    }
+
                     Section {
                         Toggle("Seed sample data", isOn: $seedSampleData)
                             .onChange(of: seedSampleData) { _, isOn in
