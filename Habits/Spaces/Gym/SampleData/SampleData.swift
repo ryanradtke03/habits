@@ -9,6 +9,8 @@
     enum SampleData {
         static let finishedSessionCount = 30
         static let weeksOfHistory = 8
+        /// Fixed ID of the in-progress sample session, so UI tests can deep-link to it.
+        static let inProgressSessionID = UUID(uuidString: "5A3B1E00-0000-4000-8000-0000000000A1")!
 
         /// Inserts the sample data and saves once.
         static func insert(into context: ModelContext, now: Date = .now, seed: UInt64 = 42) throws {
@@ -28,13 +30,14 @@
             }
 
             // Today's workout: started 10 minutes ago, two sets logged on the first exercise.
-            builder.makeSession(
+            let current = builder.makeSession(
                 from: templates[0],
                 start: now.addingTimeInterval(-10 * 60),
                 progress: 1,
                 finish: false,
                 setLimit: 2
             )
+            current.uuid = inProgressSessionID
 
             try context.save()
         }
@@ -183,7 +186,12 @@
                 finish: Bool,
                 setLimit: Int? = nil
             ) -> Session {
-                let session = Session(title: template.title, createdAt: start, template: template)
+                let session = Session(
+                    uuid: rng.nextUUID(),
+                    title: template.title,
+                    createdAt: start,
+                    template: template
+                )
                 context.insert(session)
                 var clock = start.addingTimeInterval(4 * 60)
                 var setsLeft = setLimit ?? .max
@@ -258,6 +266,22 @@
 
         mutating func next(upperBound: UInt64) -> UInt64 {
             next() % upperBound
+        }
+
+        /// A version 4 UUID built from the generator, so IDs repeat between runs too.
+        mutating func nextUUID() -> UUID {
+            var bytes = [UInt8](repeating: 0, count: 16)
+            for index in 0..<2 {
+                withUnsafeBytes(of: next()) { bytes.replaceSubrange((index * 8)..<(index * 8 + 8), with: $0) }
+            }
+            bytes[6] = (bytes[6] & 0x0F) | 0x40
+            bytes[8] = (bytes[8] & 0x3F) | 0x80
+            return UUID(
+                uuid: (
+                    bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7],
+                    bytes[8], bytes[9], bytes[10], bytes[11], bytes[12], bytes[13], bytes[14], bytes[15]
+                )
+            )
         }
     }
 #endif

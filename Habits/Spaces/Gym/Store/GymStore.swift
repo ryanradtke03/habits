@@ -26,6 +26,13 @@ final class GymStore {
         return try context.fetch(descriptor).first
     }
 
+    /// The session with this stable ID, or nil if there is none.
+    func session(id: UUID) throws -> Session? {
+        var descriptor = FetchDescriptor<Session>(predicate: #Predicate { $0.uuid == id })
+        descriptor.fetchLimit = 1
+        return try context.fetch(descriptor).first
+    }
+
     /// Finished workouts, newest first.
     func finishedSessions() throws -> [Session] {
         let finished = SessionStatus.finished.rawValue

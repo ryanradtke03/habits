@@ -14,6 +14,9 @@ extension GymSchemaV1 {
     /// or deletions never change history.
     @Model
     final class Session {
+        /// Stable ID for links from outside the app, e.g. `habits://gym/session/<uuid>`
+        /// and the Live Activity. `persistentModelID` can't be put in a URL.
+        var uuid: UUID
         var title: String
         var createdAt: Date
         var finishedAt: Date?
@@ -27,6 +30,7 @@ extension GymSchemaV1 {
         var groups: [SessionGroup] = []
 
         init(
+            uuid: UUID = UUID(),
             title: String,
             createdAt: Date = .now,
             finishedAt: Date? = nil,
@@ -34,6 +38,7 @@ extension GymSchemaV1 {
             note: String = "",
             template: WorkoutTemplate? = nil
         ) {
+            self.uuid = uuid
             self.title = title
             self.createdAt = createdAt
             self.finishedAt = finishedAt

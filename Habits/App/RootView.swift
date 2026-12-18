@@ -33,6 +33,12 @@ struct RootView: View {
         }
         .spaceTheme(.appDefault)
         .preferredColorScheme(.dark)
+        .onOpenURL { url in
+            // Unknown links are ignored, so a bad URL never strands the user on a broken screen.
+            if let linkPath = DeepLink.path(for: url) {
+                path = linkPath
+            }
+        }
     }
 }
 
