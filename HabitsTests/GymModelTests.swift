@@ -10,11 +10,7 @@ struct GymModelTests {
     let context: ModelContext
 
     init() throws {
-        container = try ModelContainer(
-            for: Schema(versionedSchema: GymSchemaV1.self),
-            migrationPlan: GymMigrationPlan.self,
-            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
-        )
+        container = try AppModelContainer.inMemory()
         context = ModelContext(container)
     }
 
