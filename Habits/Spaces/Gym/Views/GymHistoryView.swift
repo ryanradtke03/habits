@@ -1,17 +1,17 @@
-import SwiftData
 import SwiftUI
 
 /// The History tab: finished workouts, newest first, grouped by week and then by month.
 struct GymHistoryView: View {
+    /// Shows only the workouts this finds, if there is a search.
+    var search: GymSearch?
+    /// Runs when a workout, finished or not, is tapped.
+    let onOpen: (Session) -> Void
     /// Runs when the empty state's button is tapped. The same action as the + button.
     let onStartWorkout: () -> Void
 
     @Environment(GymStore.self) private var store
-    @Environment(\.openRoute) private var openRoute
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// The workout whose delete confirmation is showing.
-    @State private var deleteCandidate: PersistentIdentifier?
     @State private var deleteFailed = false
 
     var body: some View {
@@ -19,7 +19,17 @@ struct GymHistoryView: View {
             if (try? store.sessionCount()) == 0 {
                 emptyState
             } else {
-                history
+                list(of: (try? store.finishedSessions()) ?? [], inProgress: try? store.inProgressSession())
+                    .returnsToTopAfterSearch()
+            }
+        }
+        .searchResults(for: search) { search in
+            let inProgress = (try? store.inProgressSession()).flatMap { search.matches($0) ? $0 : nil }
+            let finished = ((try? store.finishedSessions()) ?? []).filter(search.matches)
+            if inProgress == nil, finished.isEmpty {
+                NoSearchResults(search: search)
+            } else {
+                list(of: finished, inProgress: inProgress)
             }
         }
         .scrollEdgeEffectStyle(.soft, for: .vertical)
@@ -45,19 +55,23 @@ struct GymHistoryView: View {
 
     /// A `List` rather than `GroupedSection`s, because only a `List` has swipe actions. Styled to
     /// look the same.
-    private var history: some View {
+    private func list(of finished: [Session], inProgress: Session?) -> some View {
         List {
-            if let inProgress = try? store.inProgressSession() {
+            if let inProgress {
                 Section {
-                    InProgressCard(session: inProgress) { openRoute(.gymSession(inProgress.uuid)) }
+                    InProgressCard(session: inProgress) { onOpen(inProgress) }
                         .listRowInsets(EdgeInsets())
                         .listRowBackground(Color.clear)
                 }
             }
-            ForEach(SessionHistory.sections(for: (try? store.finishedSessions()) ?? [])) { section in
+            ForEach(SessionHistory.sections(for: finished)) { section in
                 Section {
                     ForEach(section.sessions) { session in
-                        row(for: session)
+                        HistoryRow(session: session) {
+                            onOpen(session)
+                        } onDelete: {
+                            delete(session)
+                        }
                     }
                 } header: {
                     SectionHeader(section.title)
@@ -73,47 +87,6 @@ struct GymHistoryView: View {
         .scrollContentBackground(.hidden)
     }
 
-    private func row(for session: Session) -> some View {
-        ListRow(
-            session.title,
-            subtitle: session.createdAt.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()),
-            value: SessionHistory.duration(of: session),
-            showsChevron: true
-        ) {
-            openRoute(.gymSession(session.uuid))
-        }
-        .listRowInsets(EdgeInsets())
-        .listRowBackground(Color.ds.fill)
-        .listRowSeparatorTint(Color.ds.separator)
-        .alignmentGuide(.listRowSeparatorLeading) { _ in Spacing.xl }
-        .alignmentGuide(.listRowSeparatorTrailing) { $0.width }
-        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-            // Not `role: .destructive`: that removes the row before the question is answered.
-            Button("Delete", systemImage: "trash") { deleteCandidate = session.persistentModelID }
-                .tint(Color.ds.destructive)
-        }
-        .confirmationDialog(
-            "Delete this workout?",
-            isPresented: isConfirmingDelete(of: session),
-            titleVisibility: .visible
-        ) {
-            Button("Delete workout", role: .destructive) { delete(session) }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Its sets and notes are deleted too. This cannot be undone.")
-        }
-        .dsHaptic(.warning, when: deleteCandidate == session.persistentModelID)
-    }
-
-    private func isConfirmingDelete(of session: Session) -> Binding<Bool> {
-        let id = session.persistentModelID
-        return Binding {
-            deleteCandidate == id
-        } set: { isPresented in
-            if !isPresented, deleteCandidate == id { deleteCandidate = nil }
-        }
-    }
-
     private func delete(_ session: Session) {
         do {
             try withMotion(.standard, reduceMotion: reduceMotion) { try store.delete(session) }
@@ -124,7 +97,7 @@ struct GymHistoryView: View {
 }
 
 #Preview(traits: .sampleData) {
-    GymHistoryView {}
+    GymHistoryView(onOpen: { _ in }, onStartWorkout: {})
         .background(Color.ds.bg)
         .preferredColorScheme(.dark)
 }

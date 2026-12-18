@@ -438,6 +438,50 @@ final class HabitsUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["New workout"].waitForExistence(timeout: 5))
     }
 
+    // MARK: - Search
+
+    @MainActor
+    private func search(_ app: XCUIApplication, for text: String) -> XCUIElement {
+        app.buttons["Search"].firstMatch.tap()
+        let field = app.descendants(matching: .any)["search-field"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.typeText(text)
+        return field
+    }
+
+    @MainActor
+    private func cancelSearch(_ app: XCUIApplication) {
+        app.buttons["Cancel search"].tap()
+        XCTAssertTrue(app.buttons["Cancel search"].waitForNonExistence(timeout: 5))
+    }
+
+    @MainActor
+    private func waitUntil(_ condition: @escaping @MainActor () -> Bool) -> Bool {
+        let expectation = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in MainActor.assumeIsolated { condition() } }, object: nil)
+        return XCTWaiter.wait(for: [expectation], timeout: 10) == .completed
+    }
+
+    @MainActor
+    func testSearchWithoutAMatchSaysSoAndCancelRestoresThePlace() throws {
+        let app = launchGym(seeded: true, extraArguments: ["-debug.sampleSessionCount", "250"])
+        let history = app.descendants(matching: .any)["gym-history"].firstMatch
+        for _ in 0..<2 { history.swipeUp() }
+        let rows = app.buttons.matching(labelContaining: "LEGS, ").allElementsBoundByIndex
+        let middle = (app.frame.height * 0.25)...(app.frame.height * 0.75)
+        let row = app.buttons[try XCTUnwrap(rows.first { middle.contains($0.frame.midY) }).label]
+        let position = row.frame.minY
+
+        _ = search(app, for: "zumba")
+        XCTAssertTrue(element(app, labelContaining: "No results for ‘zumba’").waitForExistence(timeout: 5))
+        XCTAssertFalse(row.isHittable)
+
+        cancelSearch(app)
+        XCTAssertTrue(waitUntil { row.isHittable })
+        XCTAssertEqual(row.frame.minY, position, accuracy: 2)
+        XCTAssertTrue(app.buttons["gym-tab-history"].exists)
+    }
+
     /// Seeds sample data (only into an empty store) and opens the in-progress session by link.
     @MainActor
     func testSessionDeepLinkOpensThatSession() throws {

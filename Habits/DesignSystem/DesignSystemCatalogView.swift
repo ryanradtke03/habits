@@ -25,6 +25,7 @@
                     CatalogButtons()
                     CatalogStepper()
                     CatalogNoteField()
+                    CatalogSearchBar()
                     CatalogSheet()
                 }
                 .padding(.horizontal, Spacing.lg)
@@ -265,6 +266,23 @@
                     .font(Font.ds.footnote.weight(.regular))
                     .foregroundStyle(Color.ds.textSecondary)
                     .padding(.horizontal, Spacing.xl)
+            }
+        }
+    }
+
+    /// Shown on tap, because the bar opens the keyboard when it appears.
+    private struct CatalogSearchBar: View {
+        @State private var text = ""
+        @State private var isShown = false
+        @FocusState private var isFocused: Bool
+
+        var body: some View {
+            if isShown {
+                SearchBar("Search examples", text: $text, isFocused: $isFocused) { isShown = false }
+            } else {
+                GroupedSection("SearchBar") {
+                    ListRow("Show the search bar", icon: "magnifyingglass") { isShown = true }
+                }
             }
         }
     }

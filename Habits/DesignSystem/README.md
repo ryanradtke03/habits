@@ -74,6 +74,7 @@ DesignSystem/
 │   ├── TintedButton.swift       the one main action per screen (tinted glass)
 │   ├── PillButton.swift         secondary content action, primary or accent role
 │   ├── DSPressButtonStyle.swift shared pressed and disabled states
+│   ├── SearchBar.swift          floating search field with clear and cancel (glass)
 │   ├── NoteField.swift          growing text field for notes
 │   ├── SheetScaffold.swift      every sheet's title, Cancel and discard-changes prompt
 │   └── ValueStepper.swift       − value + for reps and weight

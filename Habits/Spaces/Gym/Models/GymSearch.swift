@@ -1,0 +1,34 @@
+import Foundation
+
+/// What the user typed in the search field, and the rules for what it finds.
+///
+/// Matching ignores case and accents. Words can be in any order, so "incline press" finds
+/// "Chest press (Incline machine)", but they must all be in the same title or the same exercise.
+struct GymSearch: Equatable {
+    /// The typed text without the spaces around it.
+    let text: String
+    private let words: [String]
+
+    /// Nil when nothing but spaces was typed: then there is nothing to search for.
+    init?(_ input: String) {
+        text = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return nil }
+        // Splitting at punctuation too makes "pull up" and "pull-up" find the same exercise.
+        words = text.components(separatedBy: .alphanumerics.inverted).filter { !$0.isEmpty }
+    }
+
+    func matches(_ candidate: String) -> Bool {
+        if candidate.localizedStandardContains(text) { return true }
+        return !words.isEmpty && words.allSatisfy { candidate.localizedStandardContains($0) }
+    }
+
+    /// True when the workout's title matches.
+    func matches(_ session: Session) -> Bool {
+        matches(session.title)
+    }
+
+    /// True when the template's title matches.
+    func matches(_ template: WorkoutTemplate) -> Bool {
+        matches(template.title)
+    }
+}
