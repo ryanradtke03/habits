@@ -7,6 +7,8 @@ struct TemplateEditorSheet: View {
     @State private var draft = TemplateDraft()
     /// The group to put the cursor in as soon as it is on screen.
     @State private var newGroup: TemplateDraft.Group.ID?
+    /// The group the exercise picker is open for.
+    @State private var pickingFor: TemplateDraft.Group?
     @FocusState private var focus: Field?
 
     private enum Field: Hashable {
@@ -46,17 +48,33 @@ struct TemplateEditorSheet: View {
             .scrollDismissesKeyboard(.interactively)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    // A template needs a group with an exercise, which can't be added yet (5.4a, 5.9).
+                    // A template needs exercises with goals, which can't be set yet (5.5, 5.9).
                     Button("Save") {}
                         .disabled(true)
                 }
             }
         }
         .onAppear { focus = .title }
+        .sheet(item: $pickingFor) { group in
+            ExercisePickerSheet { add($0, to: group.id) }
+        }
     }
 
     private func addGroup() {
         newGroup = draft.addGroup()
+    }
+
+    private func pickExercise(for group: TemplateDraft.Group) {
+        // Otherwise the keyboard comes back when the picker closes.
+        focus = nil
+        pickingFor = group
+    }
+
+    private func add(_ exercise: ExerciseDef, to group: TemplateDraft.Group.ID) {
+        // A second tap while the picker is closing must not add anything.
+        guard pickingFor != nil else { return }
+        pickingFor = nil
+        draft.addExercise(exercise, to: group)
     }
 
     private func section(for group: Binding<TemplateDraft.Group>, number: Int) -> some View {
@@ -72,9 +90,10 @@ struct TemplateEditorSheet: View {
                 .accessibilityIdentifier("group-\(number)-title")
             TextFieldRow("Group \(number) note", prompt: "Add a note", text: group.note, axis: .vertical)
                 .accessibilityIdentifier("group-\(number)-note")
-            // Opens the exercise picker from 5.4a on.
-            ListRow("Add Exercise", icon: "plus", action: {})
-                .disabled(true)
+            ForEach(group.wrappedValue.exercises) { exercise in
+                ListRow(exercise.definition.listName)
+            }
+            ListRow("Add Exercise", icon: "plus", action: { pickExercise(for: group.wrappedValue) })
         }
         .onAppear {
             guard newGroup == id else { return }

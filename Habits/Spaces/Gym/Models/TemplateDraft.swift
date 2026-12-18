@@ -23,6 +23,12 @@ struct TemplateDraft: Equatable {
         return group.id
     }
 
+    /// Adds an exercise at the end of a group. The same one can be in a template more than once.
+    mutating func addExercise(_ definition: ExerciseDef, to groupID: Group.ID) {
+        guard let index = groups.firstIndex(where: { $0.id == groupID }) else { return }
+        groups[index].exercises.append(Exercise(definition: definition))
+    }
+
     static let maxTitleLength = 40
 
     /// Why a title can't be saved.
@@ -71,6 +77,12 @@ extension TemplateDraft {
         }
     }
 
+    /// One exercise in a group. It points at the library's exercise, so it always has its name.
+    struct Exercise: Identifiable, Equatable {
+        let id = UUID()
+        let definition: ExerciseDef
+    }
+
     /// A block of exercises, such as CHEST.
     struct Group: Identifiable, Equatable {
         let id = UUID()
@@ -78,6 +90,8 @@ extension TemplateDraft {
         var title = ""
         /// Optional. Exactly what was typed.
         var note = ""
+        /// In the order they are shown.
+        var exercises: [Exercise] = []
 
         static let maxTitleLength = 24
         static let maxNoteLength = 200

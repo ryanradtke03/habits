@@ -154,4 +154,26 @@ struct GymStoreTests {
 
         #expect(try store.templates().map(\.title) == ["B", "A", "C"])
     }
+
+    @Test func exercisesAreMostRecentlyUsedFirstThenByName() throws {
+        func use(_ exercise: ExerciseDef, at date: Date) {
+            let session = Session(title: "Workout", createdAt: date, status: .finished)
+            let group = SessionGroup(title: "Main", order: 0)
+            context.insert(session)
+            session.groups.append(group)
+            group.exercises.append(SessionExercise(exerciseDef: exercise, goalSets: 3, goalReps: 10, order: 0))
+        }
+        let squat = ExerciseDef(movement: "Squat")
+        let dips = ExerciseDef(movement: "Dips")
+        let unused = [ExerciseDef(movement: "Row"), ExerciseDef(movement: "Curl", variant: "Hammer")]
+        for exercise in [squat, dips] + unused { context.insert(exercise) }
+        use(squat, at: Date(timeIntervalSince1970: 1_000))
+        use(dips, at: Date(timeIntervalSince1970: 2_000))
+        try store.save()
+        #expect(try store.exercises().map(\.listName) == ["Dips", "Squat", "Curl – Hammer", "Row"])
+
+        use(squat, at: Date(timeIntervalSince1970: 3_000))
+        try store.save()
+        #expect(try store.exercises().map(\.listName) == ["Squat", "Dips", "Curl – Hammer", "Row"])
+    }
 }

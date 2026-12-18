@@ -6,12 +6,15 @@ import SwiftUI
 /// Like the tab bar it replaces, its text stops growing at the first accessibility size, so it
 /// leaves room for the typed words and for results above the keyboard.
 ///
-/// It opens the keyboard when it first appears. Set `isFocused` to false before pushing a screen:
-/// otherwise the keyboard comes back, over the bar, when that screen closes.
+/// With an `onCancel` it opens the keyboard when it first appears, since the user asked to search.
+/// Without one it is a permanent part of the screen: no close button, and it waits for a tap.
+///
+/// Set `isFocused` to false before pushing a screen: otherwise the keyboard comes back, over the
+/// bar, when that screen closes.
 struct SearchBar: View {
     private let prompt: String
     @Binding private var text: String
-    private let onCancel: () -> Void
+    private let onCancel: (() -> Void)?
 
     private let isFocused: FocusState<Bool>.Binding
     /// Coming back from a pushed screen makes the bar appear again, but must not reopen the
@@ -22,12 +25,13 @@ struct SearchBar: View {
     ///   - prompt: What can be searched, e.g. "Search History". Also what VoiceOver reads.
     ///   - text: What was typed.
     ///   - isFocused: Whether the field has the keyboard.
-    ///   - onCancel: Runs when the search is closed. The caller removes the bar.
+    ///   - onCancel: Runs when the search is closed. The caller removes the bar. Nil for a bar
+    ///     that always stays.
     init(
         _ prompt: String,
         text: Binding<String>,
         isFocused: FocusState<Bool>.Binding,
-        onCancel: @escaping () -> Void
+        onCancel: (() -> Void)? = nil
     ) {
         self.prompt = prompt
         self._text = text
@@ -38,11 +42,13 @@ struct SearchBar: View {
     var body: some View {
         HStack(spacing: Spacing.sm) {
             field
-            GlassIconButton("xmark", accessibilityLabel: "Cancel search", action: onCancel)
+            if let onCancel {
+                GlassIconButton("xmark", accessibilityLabel: "Cancel search", action: onCancel)
+            }
         }
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .onAppear {
-            guard !hasAppeared else { return }
+            guard onCancel != nil, !hasAppeared else { return }
             hasAppeared = true
             isFocused.wrappedValue = true
         }

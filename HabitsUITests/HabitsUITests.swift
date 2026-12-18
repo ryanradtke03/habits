@@ -678,7 +678,6 @@ final class HabitsUITests: XCTestCase {
         XCTAssertTrue(firstTitle.waitForExistence(timeout: 5))
         XCTAssertFalse(element(app, labelContaining: "No groups yet").exists)
         XCTAssertTrue(app.buttons["Add Exercise"].exists)
-        XCTAssertFalse(app.buttons["Add Exercise"].isEnabled)
         XCTAssertTrue(waitUntil { firstTitle.value(forKey: "hasKeyboardFocus") as? Bool == true })
         app.typeText("CHEST")
         XCTAssertEqual(firstTitle.value as? String, "CHEST")
@@ -705,6 +704,53 @@ final class HabitsUITests: XCTestCase {
         XCTAssertLessThanOrEqual(secondTitle.frame.maxY, app.keyboards.firstMatch.frame.minY)
         XCTAssertGreaterThan(secondTitle.frame.minY, firstTitle.frame.maxY)
         XCTAssertFalse(app.navigationBars["Create template"].buttons["Save"].isEnabled)
+    }
+
+    @MainActor
+    func testPickingExercisesForAGroup() throws {
+        let app = launchGym(seeded: true)
+        app.buttons["gym-tab-library"].tap()
+        app.buttons["Create template"].tap()
+        assertTemplateEditorIsReady(app)
+        app.buttons["Add Group"].tap()
+        let addExercise = app.buttons["Add Exercise"]
+        XCTAssertTrue(addExercise.waitForExistence(timeout: 5))
+
+        // Today's chest workout was used last, so its exercises come first.
+        addExercise.tap()
+        let picker = app.navigationBars["Add exercise"]
+        XCTAssertTrue(picker.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+        let incline = app.buttons["Bench Press – Incline Dumbbell"]
+        XCTAssertTrue(incline.waitForExistence(timeout: 5))
+        XCTAssertLessThan(app.buttons["Dips"].frame.minY, app.buttons["Lat Pulldown"].frame.minY)
+        incline.tap()
+        XCTAssertTrue(picker.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(element(app, labelContaining: "Bench Press – Incline Dumbbell").exists)
+        XCTAssertFalse(app.keyboards.firstMatch.exists)
+
+        // Typing filters, and the next pick goes below the first.
+        addExercise.tap()
+        XCTAssertTrue(picker.waitForExistence(timeout: 5))
+        let field = app.descendants(matching: .any)["search-field"].firstMatch
+        field.tap()
+        field.typeText("zumba")
+        XCTAssertTrue(element(app, labelContaining: "No results for ‘zumba’").waitForExistence(timeout: 5))
+        app.buttons["Clear search"].tap()
+        field.typeText("squat")
+        XCTAssertTrue(app.buttons["Dips"].waitForNonExistence(timeout: 5))
+        app.buttons["Squat"].tap()
+        XCTAssertTrue(picker.waitForNonExistence(timeout: 5))
+        XCTAssertGreaterThan(
+            element(app, labelContaining: "Squat").frame.minY,
+            element(app, labelContaining: "Bench Press – Incline Dumbbell").frame.maxY - 1)
+
+        // Cancel adds nothing.
+        addExercise.tap()
+        XCTAssertTrue(picker.waitForExistence(timeout: 5))
+        picker.buttons["Cancel"].tap()
+        XCTAssertTrue(picker.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(element(app, labelContaining: "Dips").exists)
     }
 
     /// Seeds sample data (only into an empty store) and opens the in-progress session by link.

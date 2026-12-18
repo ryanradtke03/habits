@@ -52,6 +52,25 @@ struct TemplateDraftTests {
         #expect(TemplateDraft.Group(title: "", note: longest + "a").problems == [.missingTitle, .noteTooLong])
     }
 
+    // MARK: - Exercises
+
+    @Test func exercisesGoToTheEndOfTheirGroup() {
+        let squat = ExerciseDef(movement: "Squat")
+        let dips = ExerciseDef(movement: "Dips")
+        var draft = TemplateDraft()
+        let first = draft.addGroup()
+        let second = draft.addGroup()
+
+        draft.addExercise(squat, to: second)
+        draft.addExercise(dips, to: second)
+        draft.addExercise(squat, to: second)
+        draft.addExercise(dips, to: first)
+
+        #expect(draft.groups[0].exercises.map(\.definition) == [dips])
+        #expect(draft.groups[1].exercises.map(\.definition) == [squat, dips, squat])
+        #expect(Set(draft.groups[1].exercises.map(\.id)).count == 3)
+    }
+
     // MARK: - Title rules
 
     @Test func theTitleIsTrimmedButOtherwiseKeptAsTyped() {

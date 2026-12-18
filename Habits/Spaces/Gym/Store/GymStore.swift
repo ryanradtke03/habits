@@ -85,6 +85,18 @@ final class GymStore {
         }
     }
 
+    /// Every exercise in the library, most recently used in a workout first; never-used ones last.
+    /// Ties are in name order.
+    func exercises() throws -> [ExerciseDef] {
+        try fetch(FetchDescriptor<ExerciseDef>())
+            .map { (exercise: $0, lastUsedAt: $0.lastUsedAt ?? .distantPast) }
+            .sorted { lhs, rhs in
+                if lhs.lastUsedAt != rhs.lastUsedAt { return lhs.lastUsedAt > rhs.lastUsedAt }
+                return lhs.exercise.listName.localizedStandardCompare(rhs.exercise.listName) == .orderedAscending
+            }
+            .map(\.exercise)
+    }
+
     // MARK: - Writes
 
     /// Starts a session that copies every group, exercise and goal from the template, in order.
