@@ -14,6 +14,7 @@ struct GymRootView: View {
     /// The unfinished workout the user must resume or finish before starting another.
     @State private var unfinishedSession: Session?
     @State private var finishFailed = false
+    @State private var startFailed = false
 
     var body: some View {
         // The system `TabView` keeps each tab's scroll position and works with the large title
@@ -60,11 +61,15 @@ struct GymRootView: View {
             case .newWorkout:
                 TemplatePickerSheet(
                     onCreateTemplate: { self.sheet = nil },
-                    onPick: { _ in self.sheet = nil }
+                    onPick: start(from:)
                 )
             case .createTemplate:
                 CreateTemplatePlaceholderSheet()
             }
+        }
+        .alert("Couldn't start the workout", isPresented: $startFailed) {
+        } message: {
+            Text("Nothing was changed. Try again.")
         }
         .alert("Couldn't finish the workout", isPresented: $finishFailed) {
         } message: {
@@ -117,6 +122,19 @@ struct GymRootView: View {
             sheet = .newWorkout
         } catch {
             finishFailed = true
+        }
+    }
+
+    /// Closes the picker and opens a new workout copied from `template`.
+    private func start(from template: WorkoutTemplate) {
+        // A second tap while the sheet is closing must not start anything.
+        guard sheet == .newWorkout else { return }
+        sheet = nil
+        do {
+            let session = try store.startSession(from: template)
+            open(session)
+        } catch {
+            startFailed = true
         }
     }
 

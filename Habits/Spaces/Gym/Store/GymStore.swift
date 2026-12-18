@@ -90,7 +90,7 @@ final class GymStore {
     /// Starts a session that copies every group, exercise and goal from the template, in order.
     ///
     /// Only one workout can be in progress, so this throws `GymStoreError.workoutInProgress` if
-    /// there already is one.
+    /// there already is one. If saving fails, nothing is started and the error is thrown.
     @discardableResult
     func startSession(from template: WorkoutTemplate, at date: Date = .now) throws -> Session {
         guard try inProgressSession() == nil else { throw GymStoreError.workoutInProgress }
@@ -116,7 +116,7 @@ final class GymStore {
         }
 
         template.lastUsedAt = date
-        try save()
+        try saveOrRollBack()
         return session
     }
 

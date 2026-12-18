@@ -546,6 +546,36 @@ final class HabitsUITests: XCTestCase {
         app.buttons["gym-tab-history"].tap()
     }
 
+    // MARK: - Starting a workout
+
+    @MainActor
+    func testStartingAWorkoutFromATemplate() throws {
+        let app = launchGym(seeded: true)
+        app.buttons["New workout"].tap()
+        XCTAssertTrue(app.buttons["Finish workout"].waitForExistence(timeout: 5))
+        app.buttons["Finish workout"].tap()
+        let sheet = app.navigationBars["New workout"]
+        XCTAssertTrue(sheet.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Create new template"].exists)
+
+        // Finishing today's chest workout made its template the last one used.
+        let templates = app.buttons.matching(labelContaining: "Last used").allElementsBoundByIndex
+        XCTAssertEqual(templates.count, 4)
+        XCTAssertTrue(templates[0].label.hasPrefix("CHEST and TRI, 2 groups · 5 exercises"), templates[0].label)
+
+        app.buttons.matching(labelContaining: "LEGS, 2 groups · 4 exercises").firstMatch.tap()
+        let session = app.navigationBars["LEGS"]
+        XCTAssertTrue(session.waitForExistence(timeout: 5))
+        XCTAssertFalse(sheet.exists)
+        XCTAssertTrue(element(app, labelContaining: "Squat").exists)
+        XCTAssertTrue(element(app, labelContaining: "0 of 5 sets").exists)
+
+        session.buttons.firstMatch.tap()
+        XCTAssertTrue(app.buttons["Resume"].waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, labelContaining: "In progress, LEGS").exists)
+        XCTAssertTrue(element(app, labelContaining: "0 sets").exists)
+    }
+
     /// Seeds sample data (only into an empty store) and opens the in-progress session by link.
     @MainActor
     func testSessionDeepLinkOpensThatSession() throws {
