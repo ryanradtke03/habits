@@ -1,7 +1,7 @@
 import SwiftData
 import SwiftUI
 
-/// Placeholder root. Replaced by AppHome in I5b.
+/// The app's root: the navigation stack with AppHome at the bottom.
 struct RootView: View {
     #if DEBUG
         @State private var showingDebugMenu = false
@@ -9,24 +9,19 @@ struct RootView: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 8) {
-                Image(systemName: "square.stack.3d.up.fill")
-                    .font(.largeTitle)
-                Text("Habits")
-                    .font(.largeTitle.bold())
-            }
-            #if DEBUG
-                .toolbar {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button("Debug menu", systemImage: "ladybug") {
-                            showingDebugMenu = true
+            AppHomeView()
+                #if DEBUG
+                    .toolbar {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Button("Debug menu", systemImage: "ladybug") {
+                                showingDebugMenu = true
+                            }
                         }
                     }
-                }
-                .sheet(isPresented: $showingDebugMenu) {
-                    DebugMenuView()
-                }
-            #endif
+                    .sheet(isPresented: $showingDebugMenu) {
+                        DebugMenuView()
+                    }
+                #endif
         }
         .preferredColorScheme(.dark)
     }
