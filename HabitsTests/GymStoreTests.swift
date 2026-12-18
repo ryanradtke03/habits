@@ -1,0 +1,74 @@
+import Foundation
+import SwiftData
+import Testing
+
+@testable import Habits
+
+struct GymStoreTests {
+    let context: ModelContext
+    let store: GymStore
+
+    init() throws {
+        context = ModelContext(try AppModelContainer.inMemory())
+        store = GymStore(context: context)
+    }
+
+    private func makeTemplate() -> WorkoutTemplate {
+        let template = WorkoutTemplate(title: "LEGS")
+        let group = TemplateGroup(title: "Main", order: 0)
+        group.exercises.append(
+            TemplateExercise(exerciseDef: ExerciseDef(movement: "Squat"), goalSets: 5, goalReps: 5, goalWeight: 225, order: 0)
+        )
+        template.groups.append(group)
+        context.insert(template)
+        return template
+    }
+
+    @Test func startSessionMarksTemplateUsedAndIsInProgress() throws {
+        let template = makeTemplate()
+        let start = Date(timeIntervalSince1970: 1_000_000)
+
+        let session = try store.startSession(from: template, at: start)
+
+        #expect(session.status == .inProgress)
+        #expect(session.title == "LEGS")
+        #expect(session.template === template)
+        #expect(template.lastUsedAt == start)
+        #expect(try store.inProgressSession() === session)
+    }
+
+    @Test func logSetAppendsToExercise() throws {
+        let session = try store.startSession(from: makeTemplate())
+        let exercise = try #require(session.orderedGroups.first?.orderedExercises.first)
+
+        try store.logSet(on: exercise, reps: 5, weight: 225)
+        try store.logSet(on: exercise, reps: 4, weight: 225, note: "grindy")
+
+        #expect(exercise.orderedSets.map(\.reps) == [5, 4])
+        #expect(exercise.orderedSets.last?.note == "grindy")
+        #expect(try context.fetchCount(FetchDescriptor<SetEntry>()) == 2)
+    }
+
+    @Test func finishMovesSessionToHistory() throws {
+        let session = try store.startSession(from: makeTemplate())
+        let end = Date(timeIntervalSince1970: 2_000_000)
+
+        try store.finish(session, at: end)
+        try store.finish(session, at: end.addingTimeInterval(60))
+
+        #expect(session.status == .finished)
+        #expect(session.finishedAt == end)
+        #expect(try store.inProgressSession() == nil)
+        #expect(try store.finishedSessions().count == 1)
+    }
+
+    @Test func templatesSortByMostRecentlyUsed() throws {
+        let old = WorkoutTemplate(title: "A", lastUsedAt: Date(timeIntervalSince1970: 1))
+        let recent = WorkoutTemplate(title: "B", lastUsedAt: Date(timeIntervalSince1970: 2))
+        let never = WorkoutTemplate(title: "C")
+        [never, old, recent].forEach(context.insert)
+        try context.save()
+
+        #expect(try store.templates().map(\.title) == ["B", "A", "C"])
+    }
+}
