@@ -13,5 +13,18 @@
             get { UserDefaults.standard.bool(forKey: seedSampleDataKey) }
             set { UserDefaults.standard.set(newValue, forKey: seedSampleDataKey) }
         }
+
+        /// How many finished workouts sample data has. Set with `-debug.sampleSessionCount 250` to
+        /// test a long history.
+        static var sampleSessionCount: Int {
+            let count = UserDefaults.standard.integer(forKey: "debug.sampleSessionCount")
+            return count > 0 ? count : SampleData.finishedSessionCount
+        }
+
+        /// Run on an empty, temporary store and leave the real one alone. For UI tests, set with
+        /// `-debug.inMemoryStore YES`; add `-debug.seedSampleData YES` to start with sample data.
+        static var inMemoryStore: Bool {
+            UserDefaults.standard.bool(forKey: "debug.inMemoryStore")
+        }
     }
 #endif

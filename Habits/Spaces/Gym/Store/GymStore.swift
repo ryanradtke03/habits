@@ -2,15 +2,37 @@ import Foundation
 import Observation
 import SwiftData
 
+/// Why a Gym write was refused.
+enum GymStoreError: Error, Equatable {
+    /// A workout is already in progress. Resume or finish it before starting another.
+    case workoutInProgress
+}
+
 /// The one place Gym screens read and write data, so views stay thin.
 ///
 /// Every write saves right away: a workout logged at the gym must survive the app being killed.
+/// Every save also refreshes the views that called a query, so lists never go stale.
 @Observable
 final class GymStore {
     @ObservationIgnored let context: ModelContext
 
     init(context: ModelContext) {
         self.context = context
+    }
+
+    /// Goes up on every save. Queries read it, so a view that runs one updates after a write.
+    private var revision = 0
+
+    /// Saves and refreshes every view that ran a query. Use this instead of `context.save()`.
+    func save() throws {
+        try context.save()
+        revision += 1
+    }
+
+    /// Runs a fetch that the calling view tracks.
+    private func fetch<Model: PersistentModel>(_ descriptor: FetchDescriptor<Model>) throws -> [Model] {
+        _ = revision
+        return try context.fetch(descriptor)
     }
 
     // MARK: - Queries
@@ -23,20 +45,20 @@ final class GymStore {
             sortBy: [SortDescriptor(\.createdAt, order: .reverse)]
         )
         descriptor.fetchLimit = 1
-        return try context.fetch(descriptor).first
+        return try fetch(descriptor).first
     }
 
     /// The session with this stable ID, or nil if there is none.
     func session(id: UUID) throws -> Session? {
         var descriptor = FetchDescriptor<Session>(predicate: #Predicate { $0.uuid == id })
         descriptor.fetchLimit = 1
-        return try context.fetch(descriptor).first
+        return try fetch(descriptor).first
     }
 
     /// Finished workouts, newest first.
     func finishedSessions() throws -> [Session] {
         let finished = SessionStatus.finished.rawValue
-        return try context.fetch(
+        return try fetch(
             FetchDescriptor<Session>(
                 predicate: #Predicate { $0.statusRaw == finished },
                 sortBy: [SortDescriptor(\.createdAt, order: .reverse)]
@@ -44,9 +66,15 @@ final class GymStore {
         )
     }
 
+    /// How many workouts exist, finished or not.
+    func sessionCount() throws -> Int {
+        _ = revision
+        return try context.fetchCount(FetchDescriptor<Session>())
+    }
+
     /// Templates, most recently used first; never-used templates last, by title.
     func templates() throws -> [WorkoutTemplate] {
-        let all = try context.fetch(FetchDescriptor<WorkoutTemplate>(sortBy: [SortDescriptor(\.title)]))
+        let all = try fetch(FetchDescriptor<WorkoutTemplate>(sortBy: [SortDescriptor(\.title)]))
         return all.sorted { lhs, rhs in
             switch (lhs.lastUsedAt, rhs.lastUsedAt) {
             case (let left?, let right?): return left > right
@@ -60,8 +88,13 @@ final class GymStore {
     // MARK: - Writes
 
     /// Starts a session that copies every group, exercise and goal from the template, in order.
+    ///
+    /// Only one workout can be in progress, so this throws `GymStoreError.workoutInProgress` if
+    /// there already is one.
     @discardableResult
     func startSession(from template: WorkoutTemplate, at date: Date = .now) throws -> Session {
+        guard try inProgressSession() == nil else { throw GymStoreError.workoutInProgress }
+
         let session = Session(title: template.title, createdAt: date, template: template)
         context.insert(session)
 
@@ -83,7 +116,7 @@ final class GymStore {
         }
 
         template.lastUsedAt = date
-        try context.save()
+        try save()
         return session
     }
 
@@ -99,7 +132,7 @@ final class GymStore {
     ) throws -> SetEntry {
         let entry = SetEntry(reps: reps, weight: weight, isBodyweight: isBodyweight, loggedAt: date, note: note)
         exercise.sets.append(entry)
-        try context.save()
+        try save()
         return entry
     }
 
@@ -108,6 +141,6 @@ final class GymStore {
         guard session.status == .inProgress else { return }
         session.status = .finished
         session.finishedAt = date
-        try context.save()
+        try save()
     }
 }

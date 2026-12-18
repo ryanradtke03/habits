@@ -12,20 +12,26 @@
         /// Fixed ID of the in-progress sample session, so UI tests can deep-link to it.
         static let inProgressSessionID = UUID(uuidString: "5A3B1E00-0000-4000-8000-0000000000A1")!
 
-        /// Inserts the sample data and saves once.
-        static func insert(into context: ModelContext, now: Date = .now, seed: UInt64 = 42) throws {
+        /// Inserts the sample data and saves once. A larger `sessionCount` reaches further back
+        /// at the same pace of workouts, for testing long histories.
+        static func insert(
+            into context: ModelContext,
+            now: Date = .now,
+            seed: UInt64 = 42,
+            sessionCount: Int = finishedSessionCount
+        ) throws {
             var builder = Builder(context: context, rng: SeededGenerator(seed: seed))
             let templates = plans.map { builder.makeTemplate(from: $0) }
 
             let calendar = Calendar.current
-            let historyDays = Double(weeksOfHistory * 7 - 2)
-            for index in 0..<finishedSessionCount {
+            let historyDays = Double(weeksOfHistory * 7 - 2) * Double(sessionCount) / Double(finishedSessionCount)
+            for index in 0..<sessionCount {
                 // Oldest first, evenly spread from ~8 weeks ago to 2 days ago, in the evening.
-                let daysAgo = historyDays - Double(index) * historyDays / Double(finishedSessionCount)
+                let daysAgo = historyDays - Double(index) * historyDays / Double(sessionCount)
                 let day = calendar.startOfDay(for: now.addingTimeInterval(-daysAgo * 86_400))
                 let start = day.addingTimeInterval(17 * 3600 + Double(builder.rng.next(upperBound: 120)) * 60)
                 let template = templates[index % templates.count]
-                let progress = Double(index) / Double(finishedSessionCount - 1)  // 0 = oldest, 1 = newest
+                let progress = Double(index) / Double(max(sessionCount - 1, 1))  // 0 = oldest, 1 = newest
                 builder.makeSession(from: template, start: start, progress: progress, finish: true)
             }
 

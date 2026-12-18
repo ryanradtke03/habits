@@ -42,6 +42,143 @@ final class HabitsUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Habits"].waitForExistence(timeout: 5))
     }
 
+    @MainActor
+    func testGymTabsSwitchAndAreRememberedAfterLeavingAndRelaunching() throws {
+        let app = XCUIApplication()
+        app.launch()
+        app.buttons["space-gym"].tap()
+
+        let history = app.buttons["gym-tab-history"]
+        let library = app.buttons["gym-tab-library"]
+        XCTAssertTrue(history.waitForExistence(timeout: 5))
+
+        // An earlier run may have left either tab selected, so start from a known one.
+        history.tap()
+        XCTAssertTrue(history.isSelected)
+        XCTAssertFalse(library.isSelected)
+
+        library.tap()
+        XCTAssertTrue(library.isSelected)
+        XCTAssertFalse(history.isSelected)
+
+        app.navigationBars["Gym"].buttons.firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Habits"].waitForExistence(timeout: 5))
+        app.buttons["space-gym"].tap()
+        XCTAssertTrue(library.waitForExistence(timeout: 5))
+        XCTAssertTrue(library.isSelected)
+
+        app.terminate()
+        app.launch()
+        app.buttons["space-gym"].tap()
+        XCTAssertTrue(library.waitForExistence(timeout: 5))
+        XCTAssertTrue(library.isSelected)
+        history.tap()
+    }
+
+    /// Opens Gym on a temporary store, so the test starts from known data.
+    @MainActor
+    private func launchGym(seeded: Bool) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments += ["-debug.inMemoryStore", "YES", "-debug.seedSampleData", seeded ? "YES" : "NO"]
+        app.launch()
+        app.buttons["space-gym"].tap()
+        XCTAssertTrue(app.buttons["gym-tab-history"].waitForExistence(timeout: 5))
+        app.buttons["gym-tab-history"].tap()
+        return app
+    }
+
+    @MainActor
+    func testNewWorkoutButtonOpensASheetOnBothTabs() throws {
+        let app = launchGym(seeded: false)
+
+        for tab in ["gym-tab-history", "gym-tab-library"] {
+            app.buttons[tab].tap()
+            app.buttons["New workout"].tap()
+            let sheet = app.navigationBars["New workout"]
+            XCTAssertTrue(sheet.waitForExistence(timeout: 5))
+            sheet.buttons["Cancel"].tap()
+            XCTAssertTrue(sheet.waitForNonExistence(timeout: 5))
+        }
+    }
+
+    @MainActor
+    func testEmptyStatesOfferTheirActions() throws {
+        let app = launchGym(seeded: false)
+
+        XCTAssertTrue(app.staticTexts.matching(labelContaining: "No workouts yet").firstMatch.exists)
+        app.buttons["Start a workout"].tap()
+        let newWorkout = app.navigationBars["New workout"]
+        XCTAssertTrue(newWorkout.waitForExistence(timeout: 5))
+        newWorkout.buttons["Cancel"].tap()
+        XCTAssertTrue(newWorkout.waitForNonExistence(timeout: 5))
+
+        app.buttons["gym-tab-library"].tap()
+        XCTAssertTrue(
+            app.staticTexts.matching(labelContaining: "No templates yet").firstMatch.waitForExistence(timeout: 5))
+        app.buttons["Create template"].tap()
+        XCTAssertTrue(app.navigationBars["Create template"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testInProgressCardResumesAndDisappearsOnceFinished() throws {
+        let app = launchGym(seeded: true)
+
+        let resume = app.buttons["Resume"]
+        XCTAssertTrue(resume.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts.matching(labelContaining: "2 sets").firstMatch.exists)
+        resume.tap()
+        let session = app.navigationBars["CHEST and TRI"]
+        XCTAssertTrue(session.waitForExistence(timeout: 5))
+        session.buttons.firstMatch.tap()
+        XCTAssertTrue(resume.waitForExistence(timeout: 5))
+
+        app.buttons["New workout"].tap()
+        XCTAssertTrue(app.buttons["Finish workout"].waitForExistence(timeout: 5))
+        app.buttons["Finish workout"].tap()
+        let sheet = app.navigationBars["New workout"]
+        XCTAssertTrue(sheet.waitForExistence(timeout: 5))
+        sheet.buttons["Cancel"].tap()
+        XCTAssertTrue(sheet.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(resume.exists)
+    }
+
+    @MainActor
+    func testHistoryRowOpensItsWorkout() throws {
+        let app = launchGym(seeded: true)
+
+        let row = app.buttons.matching(labelContaining: "BACK and BI, ").firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.tap()
+        XCTAssertTrue(app.navigationBars["BACK and BI"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testSampleDataHidesTheEmptyStates() throws {
+        let app = launchGym(seeded: true)
+
+        XCTAssertFalse(app.buttons["Start a workout"].exists)
+        app.buttons["gym-tab-library"].tap()
+        XCTAssertFalse(app.buttons["Create template"].exists)
+    }
+
+    @MainActor
+    func testNewWorkoutAsksToResumeOrFinishTheCurrentOne() throws {
+        let app = launchGym(seeded: true)
+
+        app.buttons["New workout"].tap()
+        XCTAssertTrue(app.buttons["Resume workout"].waitForExistence(timeout: 5))
+        app.buttons["Resume workout"].tap()
+        let session = app.navigationBars["CHEST and TRI"]
+        XCTAssertTrue(session.waitForExistence(timeout: 5))
+        session.buttons.firstMatch.tap()
+
+        XCTAssertTrue(app.buttons["New workout"].waitForExistence(timeout: 5))
+        app.buttons["New workout"].tap()
+        XCTAssertTrue(app.buttons["Finish workout"].waitForExistence(timeout: 5))
+        app.buttons["Finish workout"].tap()
+        XCTAssertTrue(app.navigationBars["New workout"].waitForExistence(timeout: 5))
+    }
+
     /// Seeds sample data (only into an empty store) and opens the in-progress session by link.
     @MainActor
     func testSessionDeepLinkOpensThatSession() throws {
@@ -79,5 +216,12 @@ final class HabitsUITests: XCTestCase {
 
         XCTAssertTrue(app.navigationBars["Habits"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.navigationBars["Gym"].exists)
+    }
+}
+
+extension XCUIElementQuery {
+    /// Elements whose label contains `text`, for views that merge several texts into one element.
+    fileprivate func matching(labelContaining text: String) -> XCUIElementQuery {
+        matching(NSPredicate(format: "label CONTAINS %@", text))
     }
 }

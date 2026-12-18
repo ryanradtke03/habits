@@ -24,7 +24,7 @@
             try deleteAll(TemplateGroup.self)
             try deleteAll(WorkoutTemplate.self)
             try deleteAll(ExerciseDef.self)
-            try context.save()
+            try save()
         }
 
         private func deleteAll<Model: PersistentModel>(_: Model.Type) throws {
@@ -35,7 +35,8 @@
 
         /// Adds `SampleData`. Callers decide whether the store must be empty first.
         func insertSampleData(now: Date = .now) throws {
-            try SampleData.insert(into: context, now: now)
+            try SampleData.insert(into: context, now: now, sessionCount: DebugFlags.sampleSessionCount)
+            try save()
         }
 
         /// The launch-time seeding rule: add sample data only into an empty store.

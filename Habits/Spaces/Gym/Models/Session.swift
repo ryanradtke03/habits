@@ -55,6 +55,11 @@ extension GymSchemaV1 {
         var orderedGroups: [SessionGroup] {
             groups.sorted { $0.order < $1.order }
         }
+
+        /// How many sets are logged across every exercise.
+        var setsLogged: Int {
+            groups.flatMap(\.exercises).reduce(0) { $0 + $1.sets.count }
+        }
     }
 
     /// A block of exercises inside a session, copied from a `TemplateGroup` or added mid-session.
