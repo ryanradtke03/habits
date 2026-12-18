@@ -18,6 +18,10 @@ enum Spacing {
     /// 44. The smallest width and height of anything tappable (Apple's minimum).
     static let minTapTarget: CGFloat = 44
 
+    /// 28. Width of the leading icon column in a list row, so row text lines up whether or not
+    /// a row has an icon. Scales with Dynamic Type where it is used.
+    static let rowIcon: CGFloat = 28
+
     /// Every spacing value with its token name, for the design catalog.
     static let all: [(name: String, value: CGFloat)] = [
         ("xs", xs), ("sm", sm), ("md", md), ("lg", lg), ("xl", xl), ("section", section),
