@@ -42,6 +42,39 @@ final class HabitsUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Habits"].waitForExistence(timeout: 5))
     }
 
+    @MainActor
+    func testGymTabsSwitchAndAreRememberedAfterLeavingAndRelaunching() throws {
+        let app = XCUIApplication()
+        app.launch()
+        app.buttons["space-gym"].tap()
+
+        let history = app.buttons["gym-tab-history"]
+        let library = app.buttons["gym-tab-library"]
+        XCTAssertTrue(history.waitForExistence(timeout: 5))
+
+        // An earlier run may have left either tab selected, so start from a known one.
+        history.tap()
+        XCTAssertTrue(history.isSelected)
+        XCTAssertFalse(library.isSelected)
+
+        library.tap()
+        XCTAssertTrue(library.isSelected)
+        XCTAssertFalse(history.isSelected)
+
+        app.navigationBars["Gym"].buttons.firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Habits"].waitForExistence(timeout: 5))
+        app.buttons["space-gym"].tap()
+        XCTAssertTrue(library.waitForExistence(timeout: 5))
+        XCTAssertTrue(library.isSelected)
+
+        app.terminate()
+        app.launch()
+        app.buttons["space-gym"].tap()
+        XCTAssertTrue(library.waitForExistence(timeout: 5))
+        XCTAssertTrue(library.isSelected)
+        history.tap()
+    }
+
     /// Seeds sample data (only into an empty store) and opens the in-progress session by link.
     @MainActor
     func testSessionDeepLinkOpensThatSession() throws {
