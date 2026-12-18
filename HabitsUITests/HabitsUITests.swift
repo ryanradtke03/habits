@@ -438,6 +438,158 @@ final class HabitsUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["New workout"].waitForExistence(timeout: 5))
     }
 
+    // MARK: - Search
+
+    @MainActor
+    private func search(_ app: XCUIApplication, for text: String) -> XCUIElement {
+        app.buttons["Search"].firstMatch.tap()
+        let field = app.descendants(matching: .any)["search-field"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.typeText(text)
+        return field
+    }
+
+    @MainActor
+    private func cancelSearch(_ app: XCUIApplication) {
+        app.buttons["Cancel search"].tap()
+        XCTAssertTrue(app.buttons["Cancel search"].waitForNonExistence(timeout: 5))
+    }
+
+    /// The first button with this label that can be tapped. While search results cover the History
+    /// list, UI tests still see its rows, although they are hidden from VoiceOver.
+    @MainActor
+    private func tappable(_ app: XCUIApplication, labelContaining text: String) -> XCUIElement? {
+        app.buttons.matching(labelContaining: text).allElementsBoundByIndex.first { $0.isHittable }
+    }
+
+    @MainActor
+    private func waitUntil(_ condition: @escaping @MainActor () -> Bool) -> Bool {
+        let expectation = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in MainActor.assumeIsolated { condition() } }, object: nil)
+        return XCTWaiter.wait(for: [expectation], timeout: 10) == .completed
+    }
+
+    @MainActor
+    func testSearchingHistoryFindsTitlesAndExercises() throws {
+        let app = launchGym(seeded: true)
+        let back = "BACK and BI, "
+        XCTAssertTrue(waitUntil { self.tappable(app, labelContaining: back) != nil })
+        let titleHeight = app.navigationBars["Gym"].frame.height
+
+        // Chest day has an incline dumbbell bench press.
+        let field = search(app, for: "INCLINE")
+        XCTAssertTrue(waitUntil { self.tappable(app, labelContaining: back) == nil })
+        XCTAssertNotNil(tappable(app, labelContaining: "CHEST and TRI, "))
+        XCTAssertNotNil(tappable(app, labelContaining: "Resume"))
+
+        app.buttons["Clear search"].tap()
+        XCTAssertTrue(waitUntil { self.tappable(app, labelContaining: back) != nil })
+        // The list is at the top again after Cancel, with its large title.
+        cancelSearch(app)
+        XCTAssertTrue(waitUntil { abs(app.navigationBars["Gym"].frame.height - titleHeight) <= 2 })
+
+        _ = search(app, for: "leg")
+        XCTAssertTrue(waitUntil { self.tappable(app, labelContaining: back) == nil })
+        try XCTUnwrap(tappable(app, labelContaining: "LEGS, ")).tap()
+        let session = app.navigationBars["LEGS"]
+        XCTAssertTrue(session.waitForExistence(timeout: 5))
+
+        // Back returns to the same results, and the search can still be cancelled.
+        session.buttons.firstMatch.tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertEqual(field.value as? String, "leg")
+        XCTAssertFalse(app.keyboards.firstMatch.exists)
+        // Typing again moves the field up with the keyboard.
+        field.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertLessThanOrEqual(field.frame.maxY, app.keyboards.firstMatch.frame.minY)
+        XCTAssertNil(tappable(app, labelContaining: back))
+        cancelSearch(app)
+        XCTAssertTrue(waitUntil { self.tappable(app, labelContaining: back) != nil })
+        // Known: after opening a result, iOS keeps the title small until the list is next pulled down.
+    }
+
+    @MainActor
+    func testSearchWithoutAMatchSaysSoAndCancelRestoresThePlace() throws {
+        let app = launchGym(seeded: true, extraArguments: ["-debug.sampleSessionCount", "250"])
+        let history = app.descendants(matching: .any)["gym-history"].firstMatch
+        for _ in 0..<2 { history.swipeUp() }
+        let rows = app.buttons.matching(labelContaining: "LEGS, ").allElementsBoundByIndex
+        let middle = (app.frame.height * 0.25)...(app.frame.height * 0.75)
+        let row = app.buttons[try XCTUnwrap(rows.first { middle.contains($0.frame.midY) }).label]
+        let position = row.frame.minY
+
+        _ = search(app, for: "zumba")
+        XCTAssertTrue(element(app, labelContaining: "No results for ‘zumba’").waitForExistence(timeout: 5))
+        XCTAssertFalse(row.isHittable)
+
+        cancelSearch(app)
+        XCTAssertTrue(waitUntil { row.isHittable })
+        XCTAssertEqual(row.frame.minY, position, accuracy: 2)
+        XCTAssertTrue(app.buttons["gym-tab-history"].exists)
+    }
+
+    @MainActor
+    func testSearchingTheLibraryFindsTitlesAndExercises() throws {
+        let app = launchGym(seeded: true)
+        app.buttons["gym-tab-library"].tap()
+        let legs = app.staticTexts["LEGS"]
+        let shoulders = app.staticTexts["SHOULDERS"]
+        XCTAssertTrue(legs.waitForExistence(timeout: 5))
+
+        _ = search(app, for: "squat")
+        XCTAssertTrue(shoulders.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(legs.exists)
+
+        cancelSearch(app)
+        XCTAssertTrue(shoulders.waitForExistence(timeout: 5))
+        app.buttons["gym-tab-history"].tap()
+    }
+
+    // MARK: - Starting a workout
+
+    @MainActor
+    func testStartingAWorkoutFromATemplate() throws {
+        let app = launchGym(seeded: true)
+        app.buttons["New workout"].tap()
+        XCTAssertTrue(app.buttons["Finish workout"].waitForExistence(timeout: 5))
+        app.buttons["Finish workout"].tap()
+        let sheet = app.navigationBars["New workout"]
+        XCTAssertTrue(sheet.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Create new template"].exists)
+
+        // Finishing today's chest workout made its template the last one used.
+        let templates = app.buttons.matching(labelContaining: "Last used").allElementsBoundByIndex
+        XCTAssertEqual(templates.count, 4)
+        XCTAssertTrue(templates[0].label.hasPrefix("CHEST and TRI, 2 groups · 5 exercises"), templates[0].label)
+
+        app.buttons.matching(labelContaining: "LEGS, 2 groups · 4 exercises").firstMatch.tap()
+        let session = app.navigationBars["LEGS"]
+        XCTAssertTrue(session.waitForExistence(timeout: 5))
+        XCTAssertFalse(sheet.exists)
+        XCTAssertTrue(element(app, labelContaining: "Squat").exists)
+        XCTAssertTrue(element(app, labelContaining: "0 of 5 sets").exists)
+
+        session.buttons.firstMatch.tap()
+        XCTAssertTrue(app.buttons["Resume"].waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, labelContaining: "In progress, LEGS").exists)
+        XCTAssertTrue(element(app, labelContaining: "0 sets").exists)
+    }
+
+    @MainActor
+    func testCreateNewTemplateInThePickerOpensTheEditor() throws {
+        let app = launchGym(seeded: false)
+        app.buttons["New workout"].tap()
+        let create = app.buttons["Create new template"]
+        XCTAssertTrue(create.waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, labelContaining: "Save a workout plan once").exists)
+        XCTAssertFalse(app.staticTexts["Start from a template"].exists)
+
+        create.tap()
+        XCTAssertTrue(app.navigationBars["Create template"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.navigationBars["New workout"].exists)
+    }
+
     /// Seeds sample data (only into an empty store) and opens the in-progress session by link.
     @MainActor
     func testSessionDeepLinkOpensThatSession() throws {

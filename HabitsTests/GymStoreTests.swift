@@ -38,6 +38,37 @@ struct GymStoreTests {
         #expect(try store.inProgressSession() === session)
     }
 
+    @Test func startSessionCopiesGroupsAndGoalsWithoutSets() throws {
+        let bench = ExerciseDef(movement: "Bench Press", variant: "Incline")
+        let dips = ExerciseDef(movement: "Dips")
+        let template = WorkoutTemplate(title: "PUSH")
+        let chest = TemplateGroup(title: "Chest", note: "Superset", order: 0)
+        let arms = TemplateGroup(title: "Arms", order: 1)
+        // Added out of order, because SwiftData does not keep array order.
+        template.groups = [arms, chest]
+        context.insert(template)
+        chest.exercises.append(
+            TemplateExercise(exerciseDef: dips, goalSets: 3, goalReps: 10, isBodyweight: true, order: 1))
+        chest.exercises.append(
+            TemplateExercise(exerciseDef: bench, goalSets: 4, goalReps: 8, goalWeight: 62.5, order: 0))
+
+        let session = try store.startSession(from: template)
+
+        let groups = session.orderedGroups
+        #expect(groups.map(\.title) == ["Chest", "Arms"])
+        #expect(groups.map(\.note) == ["Superset", ""])
+        #expect(groups.map(\.order) == [0, 1])
+        let exercises = try #require(groups.first).orderedExercises
+        #expect(exercises.map(\.exerciseDef) == [bench, dips])
+        #expect(exercises.map(\.goalSets) == [4, 3])
+        #expect(exercises.map(\.goalReps) == [8, 10])
+        #expect(exercises.map(\.goalWeight) == [62.5, nil])
+        #expect(exercises.map(\.isBodyweight) == [false, true])
+        #expect(exercises.map(\.order) == [0, 1])
+        #expect(session.setsLogged == 0)
+        #expect(try context.fetchCount(FetchDescriptor<SetEntry>()) == 0)
+    }
+
     @Test func logSetAppendsToExercise() throws {
         let session = try store.startSession(from: makeTemplate())
         let exercise = try #require(session.orderedGroups.first?.orderedExercises.first)

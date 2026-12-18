@@ -7,10 +7,14 @@ struct GymRootView: View {
     @Environment(GymStore.self) private var store
     @Environment(\.openRoute) private var openRoute
 
+    @State private var searchText = ""
+    @State private var isSearching = false
+    @FocusState private var isSearchFocused: Bool
     @State private var sheet: GymSheet?
     /// The unfinished workout the user must resume or finish before starting another.
     @State private var unfinishedSession: Session?
     @State private var finishFailed = false
+    @State private var startFailed = false
 
     var body: some View {
         // The system `TabView` keeps each tab's scroll position and works with the large title
@@ -25,21 +29,55 @@ struct GymRootView: View {
             }
         }
         .safeAreaBar(edge: .bottom) {
-            HStack(spacing: Spacing.md) {
-                GymTabBar(selection: $selection)
-                newWorkoutButton
+            if isSearching {
+                SearchBar("Search \(selection.title)", text: $searchText, isFocused: $isSearchFocused) {
+                    isSearching = false
+                    searchText = ""
+                }
+                .padding(.horizontal, Spacing.lg)
+                .padding(.bottom, Spacing.sm)
+            } else {
+                HStack(spacing: Spacing.md) {
+                    GymTabBar(selection: $selection)
+                    newWorkoutButton
+                }
+                .padding(.bottom, Spacing.sm)
             }
-            .padding(.bottom, Spacing.sm)
         }
         .navigationTitle("Gym")
+        // With results over the list, nothing would scroll the large title away.
+        .navigationBarTitleDisplayMode(isSearching ? .inline : .large)
+        .environment(\.isSearchingGym, isSearching)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                if !isSearching {
+                    Button("Search", systemImage: "magnifyingglass") { isSearching = true }
+                        .tint(Color.ds.text)
+                }
+            }
+        }
         .sheet(item: $sheet) { sheet in
-            GymPlaceholderSheet(sheet: sheet)
+            switch sheet {
+            case .newWorkout:
+                TemplatePickerSheet(
+                    onCreateTemplate: { self.sheet = .createTemplate },
+                    onPick: start(from:)
+                )
+            case .createTemplate:
+                CreateTemplatePlaceholderSheet()
+            }
+        }
+        .alert("Couldn't start the workout", isPresented: $startFailed) {
+        } message: {
+            Text("Nothing was changed. Try again.")
         }
         .alert("Couldn't finish the workout", isPresented: $finishFailed) {
         } message: {
             Text("Nothing was lost. Try again.")
         }
     }
+
+    private var search: GymSearch? { GymSearch(searchText) }
 
     private var newWorkoutButton: some View {
         TintedButton(systemImage: "plus", accessibilityLabel: "New workout", action: startWorkout)
@@ -56,12 +94,17 @@ struct GymRootView: View {
                 titleVisibility: .visible,
                 presenting: unfinishedSession
             ) { session in
-                Button("Resume workout") { openRoute(.gymSession(session.uuid)) }
+                Button("Resume workout") { open(session) }
                 Button("Finish workout") { finishThenStart(session) }
                 Button("Cancel", role: .cancel) {}
             } message: { session in
                 Text("Resume or finish \(session.title) before starting a new workout.")
             }
+    }
+
+    private func open(_ session: Session) {
+        isSearchFocused = false
+        openRoute(.gymSession(session.uuid))
     }
 
     /// Opens the new workout sheet, unless a workout is unfinished: then it asks what to do first.
@@ -82,11 +125,26 @@ struct GymRootView: View {
         }
     }
 
+    /// Closes the picker and opens a new workout copied from `template`.
+    private func start(from template: WorkoutTemplate) {
+        // A second tap while the sheet is closing must not start anything.
+        guard sheet == .newWorkout else { return }
+        sheet = nil
+        do {
+            let session = try store.startSession(from: template)
+            open(session)
+        } catch {
+            startFailed = true
+        }
+    }
+
     @ViewBuilder
     private func content(for tab: GymTab) -> some View {
         switch tab {
-        case .history: GymHistoryView(onStartWorkout: startWorkout)
-        case .library: GymLibraryView { sheet = .createTemplate }
+        case .history:
+            GymHistoryView(search: search, onOpen: open, onStartWorkout: startWorkout)
+        case .library:
+            GymLibraryView(search: search) { sheet = .createTemplate }
         }
     }
 }

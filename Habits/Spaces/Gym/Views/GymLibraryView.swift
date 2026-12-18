@@ -2,6 +2,8 @@ import SwiftUI
 
 /// The Library tab: workout templates, most recently used first.
 struct GymLibraryView: View {
+    /// Shows only the templates this finds, if there is a search.
+    var search: GymSearch?
     /// Runs when the empty state's button is tapped.
     let onCreateTemplate: () -> Void
 
@@ -10,27 +12,48 @@ struct GymLibraryView: View {
     var body: some View {
         let templates = (try? store.templates()) ?? []
 
-        ScrollView {
+        Group {
             if templates.isEmpty {
-                EmptyState(
-                    "No templates yet",
-                    systemImage: "books.vertical",
-                    message: "Save a workout plan once and start from it any time.",
-                    actionTitle: "Create template",
-                    action: onCreateTemplate
-                )
+                emptyState
             } else {
-                GroupedSection {
-                    ForEach(templates) { template in
-                        ListRow(template.title)
-                    }
-                }
-                .padding(Spacing.lg)
+                list(of: templates)
+                    .returnsToTopAfterSearch()
             }
         }
-        .defaultScrollAnchor(templates.isEmpty ? .center : .top, for: .alignment)
+        .searchResults(for: search) { search in
+            let found = templates.filter(search.matches)
+            if found.isEmpty {
+                NoSearchResults(search: search)
+            } else {
+                list(of: found)
+            }
+        }
         .scrollEdgeEffectStyle(.soft, for: .vertical)
         .accessibilityIdentifier("gym-library")
+    }
+
+    private var emptyState: some View {
+        ScrollView {
+            EmptyState(
+                "No templates yet",
+                systemImage: "books.vertical",
+                message: "Save a workout plan once and start from it any time.",
+                actionTitle: "Create template",
+                action: onCreateTemplate
+            )
+        }
+        .defaultScrollAnchor(.center, for: .alignment)
+    }
+
+    private func list(of templates: [WorkoutTemplate]) -> some View {
+        ScrollView {
+            GroupedSection {
+                ForEach(templates) { template in
+                    ListRow(template.title)
+                }
+            }
+            .padding(Spacing.lg)
+        }
     }
 }
 

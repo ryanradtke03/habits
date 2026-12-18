@@ -1,44 +1,25 @@
 import SwiftUI
 
-/// The sheets the Workouts home screen can open. Placeholders until their milestones land.
+/// The sheets the Workouts home screen can open.
 enum GymSheet: String, Identifiable {
-    /// The template picker (M4).
+    /// Pick a template to start from, or create one.
     case newWorkout
-    /// The template editor (M5).
+    /// The template editor. A placeholder until M5.
     case createTemplate
 
     var id: Self { self }
-
-    var title: String {
-        switch self {
-        case .newWorkout: "New workout"
-        case .createTemplate: "Create template"
-        }
-    }
-
-    var icon: String {
-        switch self {
-        case .newWorkout: "figure.strengthtraining.traditional"
-        case .createTemplate: "square.and.pencil"
-        }
-    }
-
-    var message: String {
-        switch self {
-        case .newWorkout: "Picking a template to start from is coming soon."
-        case .createTemplate: "Building your own templates is coming soon."
-        }
-    }
 }
 
-/// What a `GymSheet` shows for now: its title, a line of text and Cancel.
-struct GymPlaceholderSheet: View {
-    let sheet: GymSheet
-
+/// Stands in for the template editor (M5).
+struct CreateTemplatePlaceholderSheet: View {
     var body: some View {
-        SheetScaffold(sheet.title) {
+        SheetScaffold("Create template") {
             ScrollView {
-                EmptyState("Coming soon", systemImage: sheet.icon, message: sheet.message)
+                EmptyState(
+                    "Coming soon",
+                    systemImage: "square.and.pencil",
+                    message: "Building your own templates is coming soon."
+                )
             }
             .defaultScrollAnchor(.center, for: .alignment)
         }
@@ -47,6 +28,6 @@ struct GymPlaceholderSheet: View {
 }
 
 #Preview {
-    GymPlaceholderSheet(sheet: .newWorkout)
+    CreateTemplatePlaceholderSheet()
         .preferredColorScheme(.dark)
 }
