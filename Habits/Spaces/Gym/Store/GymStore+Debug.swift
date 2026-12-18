@@ -35,7 +35,7 @@
 
         /// Adds `SampleData`. Callers decide whether the store must be empty first.
         func insertSampleData(now: Date = .now) throws {
-            try SampleData.insert(into: context, now: now)
+            try SampleData.insert(into: context, now: now, sessionCount: DebugFlags.sampleSessionCount)
             try save()
         }
 

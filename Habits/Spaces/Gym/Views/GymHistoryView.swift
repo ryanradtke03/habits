@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The History tab: finished workouts, newest first. A plain list until week grouping lands in 1.5.
+/// The History tab: finished workouts, newest first, grouped by week and then by month.
 struct GymHistoryView: View {
     /// Runs when the empty state's button is tapped. The same action as the + button.
     let onStartWorkout: () -> Void
@@ -9,7 +9,7 @@ struct GymHistoryView: View {
     @Environment(\.openRoute) private var openRoute
 
     var body: some View {
-        let sessions = (try? store.finishedSessions()) ?? []
+        let sections = SessionHistory.sections(for: (try? store.finishedSessions()) ?? [])
         let inProgress = try? store.inProgressSession()
         let isEmpty = (try? store.sessionCount()) == 0
 
@@ -23,16 +23,16 @@ struct GymHistoryView: View {
                     action: onStartWorkout
                 )
             } else {
-                VStack(spacing: Spacing.section) {
+                // Lazy, so a long history only builds the weeks and months near the screen.
+                LazyVStack(spacing: Spacing.section) {
                     if let inProgress {
                         InProgressCard(session: inProgress) { openRoute(.gymSession(inProgress.uuid)) }
                     }
-                    GroupedSection {
-                        ForEach(sessions) { session in
-                            ListRow(
-                                session.title,
-                                subtitle: session.createdAt.formatted(date: .abbreviated, time: .omitted)
-                            )
+                    ForEach(sections) { section in
+                        GroupedSection(section.title) {
+                            ForEach(section.sessions) { session in
+                                row(for: session)
+                            }
                         }
                     }
                 }
@@ -42,6 +42,17 @@ struct GymHistoryView: View {
         .defaultScrollAnchor(isEmpty ? .center : .top, for: .alignment)
         .scrollEdgeEffectStyle(.soft, for: .vertical)
         .accessibilityIdentifier("gym-history")
+    }
+
+    private func row(for session: Session) -> some View {
+        ListRow(
+            session.title,
+            subtitle: session.createdAt.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()),
+            value: SessionHistory.duration(of: session),
+            showsChevron: true
+        ) {
+            openRoute(.gymSession(session.uuid))
+        }
     }
 }
 

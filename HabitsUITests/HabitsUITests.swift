@@ -143,6 +143,16 @@ final class HabitsUITests: XCTestCase {
     }
 
     @MainActor
+    func testHistoryRowOpensItsWorkout() throws {
+        let app = launchGym(seeded: true)
+
+        let row = app.buttons.matching(labelContaining: "BACK and BI, ").firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.tap()
+        XCTAssertTrue(app.navigationBars["BACK and BI"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
     func testSampleDataHidesTheEmptyStates() throws {
         let app = launchGym(seeded: true)
 
