@@ -143,4 +143,48 @@ final class GymStore {
         session.finishedAt = date
         try save()
     }
+
+    /// Saves an edited copy of a session: its notes, its sets' reps, weights and notes, and any
+    /// deleted sets. Only touches the session, never the template it came from.
+    ///
+    /// If saving fails, the session goes back to how it was and the error is thrown.
+    func update(_ session: Session, to detail: SessionDetail) throws {
+        let groups = Dictionary(uniqueKeysWithValues: detail.groups.map { ($0.id, $0) })
+        let exercises = Dictionary(
+            uniqueKeysWithValues: detail.groups.flatMap(\.exercises).map { ($0.id, $0) })
+
+        session.note = detail.note.trimmed
+        for group in session.groups {
+            guard let edited = groups[group.persistentModelID] else { continue }
+            group.note = edited.note.trimmed
+            for exercise in group.exercises {
+                guard let edited = exercises[exercise.persistentModelID] else { continue }
+                exercise.note = edited.note.trimmed
+                update(exercise.sets, to: edited.sets)
+            }
+        }
+
+        do {
+            try save()
+        } catch {
+            context.rollback()
+            throw error
+        }
+    }
+
+    private func update(_ sets: [SetEntry], to edited: [SessionDetail.LoggedSet]) {
+        for set in sets {
+            if let edited = edited.first(where: { $0.id == set.persistentModelID }) {
+                set.reps = edited.reps
+                set.weight = edited.weight
+                set.note = edited.note.trimmed
+            } else {
+                context.delete(set)
+            }
+        }
+    }
+}
+
+extension String {
+    fileprivate var trimmed: String { trimmingCharacters(in: .whitespacesAndNewlines) }
 }

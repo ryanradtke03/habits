@@ -24,6 +24,7 @@
                     CatalogContentComponents()
                     CatalogButtons()
                     CatalogStepper()
+                    CatalogNoteField()
                     CatalogSheet()
                 }
                 .padding(.horizontal, Spacing.lg)
@@ -58,7 +59,7 @@
         private let neutrals: [(String, Color)] = [
             ("bg", Color.ds.bg), ("surface", Color.ds.surface), ("text", Color.ds.text),
             ("textSecondary", Color.ds.textSecondary), ("separator", Color.ds.separator),
-            ("fill", Color.ds.fill), ("fillStrong", Color.ds.fillStrong),
+            ("fill", Color.ds.fill), ("fillStrong", Color.ds.fillStrong), ("destructive", Color.ds.destructive),
         ]
         private let spaceColors: [(String, SpaceColor)] = [
             ("primary", Color.ds.primary), ("accent", Color.ds.accent),
@@ -264,6 +265,17 @@
                     .font(Font.ds.footnote.weight(.regular))
                     .foregroundStyle(Color.ds.textSecondary)
                     .padding(.horizontal, Spacing.xl)
+            }
+        }
+    }
+
+    private struct CatalogNoteField: View {
+        @State private var note = ""
+
+        var body: some View {
+            GroupedSection("NoteField") {
+                NoteField("Workout note", text: $note)
+                    .padding(Spacing.lg)
             }
         }
     }

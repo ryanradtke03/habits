@@ -9,7 +9,7 @@ struct GymSessionView: View {
 
     var body: some View {
         if let session = try? store.session(id: sessionID) {
-            SessionDetailView(detail: SessionDetail(session))
+            SessionDetailView(session: session)
         } else {
             ScrollView {
                 EmptyState(

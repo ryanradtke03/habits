@@ -1,7 +1,8 @@
 import Foundation
 import SwiftData
 
-/// Everything the session screen shows, copied out of a `Session` as plain values.
+/// Everything the session screen shows, copied out of a `Session` as plain values. Edit mode
+/// changes a copy of it, so nothing is saved until `GymStore.update(_:to:)`.
 ///
 /// Groups and exercises are in display order; sets are oldest first.
 struct SessionDetail: Equatable {
@@ -136,6 +137,12 @@ extension SessionDetail.LoggedSet {
             load = " at \(WeightText.number(weight)) pounds"
         }
         return ["Set \(number)", repsText + load, timeText, note].filter { !$0.isEmpty }.joined(separator: ", ")
+    }
+
+    /// The weight for a stepper, which has no "none": stepping down to 0 means no weight.
+    var weightOrZero: Double {
+        get { weight ?? 0 }
+        set { weight = newValue > 0 ? newValue : nil }
     }
 
     var timeText: String { loggedAt.formatted(date: .omitted, time: .shortened) }

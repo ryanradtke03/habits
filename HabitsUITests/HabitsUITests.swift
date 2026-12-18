@@ -283,6 +283,110 @@ final class HabitsUITests: XCTestCase {
     }
 
     @MainActor
+    private func element(_ app: XCUIApplication, labelContaining text: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(labelContaining: text).firstMatch
+    }
+
+    /// Opens the newest finished sample workout in edit mode. Its first exercise is Pull-up, 4 × 8.
+    @MainActor
+    private func editFirstWorkout(_ app: XCUIApplication) -> XCUIElement {
+        app.buttons.matching(labelContaining: "BACK and BI, ").firstMatch.tap()
+        let bar = app.navigationBars["BACK and BI"]
+        XCTAssertTrue(bar.waitForExistence(timeout: 5))
+        bar.buttons["Edit"].tap()
+        XCTAssertTrue(bar.buttons["Done"].waitForExistence(timeout: 5))
+        return bar
+    }
+
+    /// Taps + on the first set's reps stepper, which is one adjustable element for VoiceOver.
+    @MainActor
+    private func addARepToTheFirstSet(_ app: XCUIApplication) {
+        let stepper = app.descendants(matching: .any)["Set 1 reps"].firstMatch
+        XCTAssertTrue(stepper.waitForExistence(timeout: 5))
+        stepper.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5)).tap()
+    }
+
+    @MainActor
+    func testEditingAPastWorkoutSavesWithDone() throws {
+        let app = launchGym(seeded: true)
+        let bar = editFirstWorkout(app)
+
+        // Sets first: the keyboard covers them once the note is being typed.
+        addARepToTheFirstSet(app)
+        app.buttons["Delete set 2"].firstMatch.tap()
+        let note = app.textFields["Workout note"].firstMatch
+        note.tap()
+        note.typeText("Slept badly")
+        bar.buttons["Done"].tap()
+
+        XCTAssertTrue(bar.buttons["Edit"].waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, labelContaining: "Slept badly").exists)
+        XCTAssertTrue(element(app, labelContaining: "3 of 4 sets").exists)
+        XCTAssertTrue(element(app, labelContaining: "Set 1, 9 reps, bodyweight").exists)
+    }
+
+    @MainActor
+    func testCancellingAnEditDiscardsItAfterAsking() throws {
+        let app = launchGym(seeded: true)
+        let bar = editFirstWorkout(app)
+
+        // Nothing changed: Cancel leaves edit mode right away.
+        bar.buttons["Cancel"].tap()
+        XCTAssertTrue(bar.buttons["Edit"].waitForExistence(timeout: 5))
+
+        bar.buttons["Edit"].tap()
+        addARepToTheFirstSet(app)
+        // The back swipe must not throw the edit away.
+        swipeBackFromEdge(app)
+        XCTAssertTrue(bar.buttons["Done"].exists)
+        bar.buttons["Cancel"].tap()
+        let discard = app.buttons["Discard changes"]
+        XCTAssertTrue(discard.waitForExistence(timeout: 5))
+        discard.tap()
+
+        XCTAssertTrue(bar.buttons["Edit"].waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, labelContaining: "Set 1, 8 reps, bodyweight").exists)
+        XCTAssertTrue(element(app, labelContaining: "4 of 4 sets").exists)
+    }
+
+    /// Rows grow in edit mode, so the same exercise must be brought back to the top.
+    @MainActor
+    func testSwitchingToEditModeKeepsThePlace() throws {
+        let app = launchGym(seeded: true)
+        app.buttons.matching(labelContaining: "BACK and BI, ").firstMatch.tap()
+        let bar = app.navigationBars["BACK and BI"]
+        XCTAssertTrue(bar.waitForExistence(timeout: 5))
+        // Drag the third exercise to just under the bar, and let go without a fling.
+        let exercise = app.staticTexts["Lat Pulldown"]
+        let below = bar.frame.maxY + 40
+        for _ in 0..<6 where exercise.frame.midY > below + 20 {
+            let distance = min(exercise.frame.midY - below, app.frame.height * 0.5)
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.8))
+            start.press(
+                forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -distance)), withVelocity: .slow,
+                thenHoldForDuration: 0.3)
+        }
+        XCTAssertEqual(exercise.frame.midY, below, accuracy: 40)
+
+        for button in ["Edit", "Cancel"] {
+            bar.buttons[button].tap()
+            XCTAssertTrue(bar.buttons[button].waitForNonExistence(timeout: 5))
+            // Measured from the bar as it is now: its large title has collapsed.
+            let distance = exercise.frame.midY - bar.frame.maxY
+            XCTAssertTrue((0...60).contains(distance), "\(distance) pt below the bar after \(button)")
+        }
+    }
+
+    @MainActor
+    func testAWorkoutInProgressHasNoEditButton() throws {
+        let app = launchGym(seeded: true)
+        app.buttons["Resume"].tap()
+        let bar = app.navigationBars["CHEST and TRI"]
+        XCTAssertTrue(bar.waitForExistence(timeout: 5))
+        XCTAssertFalse(bar.buttons["Edit"].exists)
+    }
+
+    @MainActor
     func testSampleDataHidesTheEmptyStates() throws {
         let app = launchGym(seeded: true)
 

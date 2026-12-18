@@ -1,34 +1,141 @@
+import SwiftData
 import SwiftUI
 
 /// Everything logged in one workout: when it was, its note, and each group's exercises and sets.
+///
+/// A finished workout has an Edit button. Editing changes a copy; Done saves it and Cancel
+/// throws it away.
 struct SessionDetailView: View {
-    let detail: SessionDetail
+    let session: Session
+
+    @Environment(GymStore.self) private var store
+
+    /// The copy being edited. Nil outside edit mode.
+    @State private var draft: SessionDetail?
+    @State private var confirmingDiscard = false
+    @State private var saveFailed = false
+    /// The groups and exercises at least half on screen. The summary uses the session's own ID.
+    @State private var mostlyVisibleItems: [PersistentIdentifier] = []
+    /// Every group and exercise with more than a sliver on screen. At large text sizes an
+    /// exercise can be taller than the screen, so none may be half visible.
+    @State private var visibleItems: [PersistentIdentifier] = []
+    @State private var scrollPosition = ScrollPosition(idType: PersistentIdentifier.self)
+
+    private var isEditing: Bool { draft != nil }
 
     var body: some View {
+        let saved = SessionDetail(session)
+        let detail = Binding {
+            draft ?? saved
+        } set: { newValue in
+            if isEditing { draft = newValue }
+        }
+
         ScrollView {
             VStack(spacing: Spacing.md) {
-                summary
-                if !detail.note.isEmpty {
-                    GroupedSection("Workout note") { ListRow(detail.note) }
+                SessionSummary(detail: saved)
+                    .id(session.persistentModelID)
+                workoutNote(detail.note)
+                ForEach(detail.groups) { $group in
+                    GroupHeader(group: $group, isEditing: isEditing)
                         .padding(.top, Spacing.lg)
-                }
-                ForEach(detail.groups) { group in
-                    GroupHeader(group: group)
-                        .padding(.top, Spacing.lg)
-                    ForEach(group.exercises) { exercise in
-                        ExerciseCard(exercise: exercise)
+                        .id(group.id)
+                    ForEach($group.exercises) { $exercise in
+                        ExerciseCard(exercise: $exercise, isEditing: isEditing)
+                            .id(exercise.id)
                     }
                 }
             }
+            .scrollTargetLayout()
             .padding(Spacing.lg)
         }
+        .onScrollTargetVisibilityChange(idType: PersistentIdentifier.self, threshold: 0.5) {
+            mostlyVisibleItems = $0
+        }
+        .onScrollTargetVisibilityChange(idType: PersistentIdentifier.self, threshold: 0.1) {
+            visibleItems = $0
+        }
+        .scrollPosition($scrollPosition, anchor: .top)
+        .scrollDismissesKeyboard(.interactively)
         .scrollEdgeEffectStyle(.soft, for: .vertical)
         .background(Color.ds.bg)
-        .navigationTitle(detail.title)
+        .navigationTitle(saved.title)
+        .navigationBarBackButtonHidden(isEditing)
+        .toolbar { toolbar(saved: saved) }
+        .alert("Couldn't save your changes", isPresented: $saveFailed) {
+        } message: {
+            Text("They are still on this screen. Try again.")
+        }
         .accessibilityIdentifier("gym-session")
     }
 
-    private var summary: some View {
+    @ViewBuilder
+    private func workoutNote(_ note: Binding<String>) -> some View {
+        if isEditing {
+            VStack(alignment: .leading, spacing: Spacing.sm) {
+                SectionHeader("Workout note")
+                NoteField("Workout note", text: note)
+            }
+            .padding(.top, Spacing.lg)
+        } else if !note.wrappedValue.isEmpty {
+            GroupedSection("Workout note") { ListRow(note.wrappedValue) }
+                .padding(.top, Spacing.lg)
+        }
+    }
+
+    @ToolbarContentBuilder
+    private func toolbar(saved: SessionDetail) -> some ToolbarContent {
+        if isEditing {
+            ToolbarItem(placement: .cancellationAction) {
+                Button("Cancel") {
+                    if draft == saved {
+                        setDraft(nil)
+                    } else {
+                        confirmingDiscard = true
+                    }
+                }
+                .discardChangesDialog(isPresented: $confirmingDiscard) { setDraft(nil) }
+            }
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Done", action: save)
+            }
+        } else if saved.status == .finished {
+            ToolbarItem(placement: .primaryAction) {
+                Button("Edit") { setDraft(saved) }
+            }
+        }
+    }
+
+    private func save() {
+        guard let draft else { return }
+        do {
+            try store.update(session, to: draft)
+            setDraft(nil)
+        } catch {
+            saveFailed = true
+        }
+    }
+
+    /// Enters or leaves edit mode, keeping the same exercise at the top. Rows change height with
+    /// the mode, so the same scroll offset would show a different one.
+    private func setDraft(_ newDraft: SessionDetail?) {
+        let groups = SessionDetail(session).groups
+        let items = [session.persistentModelID] + groups.flatMap { [$0.id] + $0.exercises.map(\.id) }
+        let place =
+            items.first { mostlyVisibleItems.contains($0) } ?? items.first { visibleItems.contains($0) }
+
+        draft = newDraft
+        if let place, place != session.persistentModelID {
+            scrollPosition.scrollTo(id: place, anchor: .top)
+        }
+    }
+}
+
+/// The date, start time and duration.
+private struct SessionSummary: View {
+    let detail: SessionDetail
+
+    var body: some View {
         GroupedSection {
             ListRow(
                 "Date",
@@ -47,12 +154,15 @@ struct SessionDetailView: View {
 
 /// A group's title and note, above its exercises.
 private struct GroupHeader: View {
-    let group: SessionDetail.Group
+    @Binding var group: SessionDetail.Group
+    let isEditing: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.xs) {
+        VStack(alignment: .leading, spacing: isEditing ? Spacing.sm : Spacing.xs) {
             SectionHeader(group.title)
-            if !group.note.isEmpty {
+            if isEditing {
+                NoteField("Note for \(group.title)", text: $group.note)
+            } else if !group.note.isEmpty {
                 Text(group.note)
                     .font(Font.ds.subheadline)
                     .foregroundStyle(Color.ds.text)
@@ -64,94 +174,12 @@ private struct GroupHeader: View {
     }
 }
 
-/// One exercise: its name, goal and note, then every logged set.
-private struct ExerciseCard: View {
-    let exercise: SessionDetail.Exercise
-
-    var body: some View {
-        GroupedSection {
-            header
-            ExerciseTotalsRow(totals: ExerciseTotals(exercise))
-            if exercise.sets.isEmpty {
-                ListRow("No sets logged")
-            }
-            ForEach(Array(exercise.sets.enumerated()), id: \.element.id) { index, set in
-                ListRow(
-                    set.text,
-                    subtitle: set.note.isEmpty ? nil : set.note,
-                    icon: "\(index + 1).circle",
-                    value: set.timeText
-                )
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(set.accessibilityLabel(number: index + 1))
-            }
-        }
-    }
-
-    private var header: some View {
-        VStack(alignment: .leading, spacing: Spacing.xs) {
-            Text(exercise.name)
-                .font(Font.ds.headline)
-                .foregroundStyle(Color.ds.text)
-                .accessibilityAddTraits(.isHeader)
-            Text(exercise.goalText)
-                .font(Font.ds.subheadline.monospacedDigit())
-                .foregroundStyle(Color.ds.textSecondary)
-            if !exercise.note.isEmpty {
-                Text(exercise.note)
-                    .font(Font.ds.subheadline)
-                    .foregroundStyle(Color.ds.text)
-            }
-        }
-        .fixedSize(horizontal: false, vertical: true)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, Spacing.xl)
-        .padding(.vertical, Spacing.md)
-    }
-}
-
-/// Sets done, total reps and top weight, side by side. Stacked at accessibility text sizes.
-private struct ExerciseTotalsRow: View {
-    let totals: ExerciseTotals
-
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-
-    var body: some View {
-        let layout =
-            dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.sm))
-            : AnyLayout(HStackLayout(alignment: .top, spacing: Spacing.md))
-
-        layout {
-            number(totals.setsText, label: "Sets")
-            number("\(totals.totalReps)", label: "Total reps")
-            number(totals.topWeightText, label: "Top weight")
-        }
-        .padding(.horizontal, Spacing.xl)
-        .padding(.vertical, Spacing.md)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(totals.accessibilityLabel)
-    }
-
-    private func number(_ value: String, label: String) -> some View {
-        VStack(alignment: .leading, spacing: Spacing.xs) {
-            Text(value)
-                .font(Font.ds.headline.monospacedDigit())
-                .foregroundStyle(Color.ds.text)
-            Text(label)
-                .font(Font.ds.caption)
-                .foregroundStyle(Color.ds.textSecondary)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
 #Preview(traits: .sampleData) {
     @Previewable @Environment(GymStore.self) var store
 
     NavigationStack {
         if let session = try? store.finishedSessions().first {
-            SessionDetailView(detail: SessionDetail(session))
+            SessionDetailView(session: session)
                 .spaceTheme(.gym)
         }
     }

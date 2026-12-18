@@ -109,4 +109,89 @@ struct SessionDetailTests {
         #expect(empty.topWeightText == "–")
         #expect(empty.accessibilityLabel == "0 of 3 sets, 0 total reps")
     }
+
+    // MARK: - Editing
+
+    @Test func savingAnEditChangesSetsAndNotes() throws {
+        let session = try makeSession()
+        var edited = SessionDetail(session)
+        edited.note = "  Tired \n"
+        edited.groups[0].note = "Straight sets"
+        edited.groups[0].exercises[0].note = "No belt"
+        edited.groups[0].exercises[0].sets[0].reps = 6
+        edited.groups[0].exercises[0].sets[0].weight = 230
+        edited.groups[0].exercises[0].sets[0].note = "Typo fixed"
+
+        try store.update(session, to: edited)
+
+        let saved = SessionDetail(try #require(try store.session(id: session.uuid)))
+        #expect(saved.note == "Tired")
+        #expect(saved.groups[0].note == "Straight sets")
+        let squat = saved.groups[0].exercises[0]
+        #expect(squat.note == "No belt")
+        #expect(squat.sets.map(\.reps) == [6, 4])
+        #expect(squat.sets.map(\.weight) == [230, 225])
+        #expect(squat.sets[0].note == "Typo fixed")
+        #expect(saved.groups[1] == edited.groups[1])
+        #expect(!context.hasChanges)
+    }
+
+    @Test func savingAnEditDeletesRemovedSets() throws {
+        let session = try makeSession()
+        var edited = SessionDetail(session)
+        edited.groups[0].exercises[0].sets.remove(at: 0)
+
+        try store.update(session, to: edited)
+
+        #expect(SessionDetail(session).groups[0].exercises[0].sets.map(\.reps) == [4])
+        #expect(try context.fetchCount(FetchDescriptor<SetEntry>()) == 2)
+    }
+
+    @Test func editingACopyChangesNothingUntilItIsSaved() throws {
+        let session = try makeSession()
+        let before = SessionDetail(session)
+        var edited = before
+        edited.note = "Changed"
+        edited.groups[0].exercises[0].sets.removeAll()
+
+        #expect(edited != before)
+        #expect(SessionDetail(session) == before)
+        #expect(!context.hasChanges)
+    }
+
+    @Test func editsNeverChangeTheTemplate() throws {
+        let template = WorkoutTemplate(title: "LEGS")
+        let group = TemplateGroup(title: "Main", note: "Superset", order: 0)
+        template.groups.append(group)
+        group.exercises.append(
+            TemplateExercise(
+                exerciseDef: ExerciseDef(movement: "Squat"), goalSets: 5, goalReps: 5, goalWeight: 225, order: 0))
+        context.insert(template)
+        let session = try store.startSession(from: template)
+        let exercise = try #require(session.orderedGroups.first?.orderedExercises.first)
+        try store.logSet(on: exercise, reps: 5, weight: 225)
+        try store.finish(session)
+
+        var edited = SessionDetail(session)
+        edited.groups[0].note = "Changed"
+        edited.groups[0].exercises[0].note = "Changed"
+        edited.groups[0].exercises[0].sets[0].reps = 1
+        edited.groups[0].exercises[0].sets[0].weight = 45
+        try store.update(session, to: edited)
+
+        #expect(template.orderedGroups.map(\.note) == ["Superset"])
+        let goal = try #require(template.orderedGroups.first?.orderedExercises.first)
+        #expect(goal.goalSets == 5)
+        #expect(goal.goalReps == 5)
+        #expect(goal.goalWeight == 225)
+    }
+
+    @Test func steppingTheWeightDownToZeroMeansNoWeight() throws {
+        var set = SessionDetail(try makeSession()).groups[0].exercises[0].sets[0]
+        set.weightOrZero = 0
+        #expect(set.weight == nil)
+        #expect(set.weightOrZero == 0)
+        set.weightOrZero = 45
+        #expect(set.weight == 45)
+    }
 }
