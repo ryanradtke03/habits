@@ -11,7 +11,11 @@ struct HabitsApp: App {
     init() {
         let container: ModelContainer
         do {
-            container = try AppModelContainer.onDisk()
+            #if DEBUG
+                container = try DebugFlags.inMemoryStore ? AppModelContainer.inMemory() : AppModelContainer.onDisk()
+            #else
+                container = try AppModelContainer.onDisk()
+            #endif
         } catch {
             // A store that cannot open means the data is unreadable; crashing beats silently losing it.
             fatalError("Could not open the data store: \(error)")

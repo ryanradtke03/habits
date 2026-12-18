@@ -13,5 +13,11 @@
             get { UserDefaults.standard.bool(forKey: seedSampleDataKey) }
             set { UserDefaults.standard.set(newValue, forKey: seedSampleDataKey) }
         }
+
+        /// Run on an empty, temporary store and leave the real one alone. For UI tests, set with
+        /// `-debug.inMemoryStore YES`; add `-debug.seedSampleData YES` to start with sample data.
+        static var inMemoryStore: Bool {
+            UserDefaults.standard.bool(forKey: "debug.inMemoryStore")
+        }
     }
 #endif

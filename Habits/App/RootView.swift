@@ -31,6 +31,7 @@ struct RootView: View {
                 }
             #endif
         }
+        .environment(\.openRoute, OpenRouteAction(path: $path))
         .spaceTheme(.appDefault)
         .preferredColorScheme(.dark)
         .onOpenURL { url in

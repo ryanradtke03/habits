@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import SwiftData
 import Testing
 
@@ -60,6 +61,19 @@ struct GymStoreTests {
         #expect(session.finishedAt == end)
         #expect(try store.inProgressSession() == nil)
         #expect(try store.finishedSessions().count == 1)
+    }
+
+    @Test func savingRefreshesViewsThatRanAQuery() throws {
+        nonisolated(unsafe) var refreshed = false
+        withObservationTracking {
+            _ = try? store.inProgressSession()
+        } onChange: {
+            refreshed = true
+        }
+
+        try store.startSession(from: makeTemplate())
+
+        #expect(refreshed)
     }
 
     @Test func templatesSortByMostRecentlyUsed() throws {

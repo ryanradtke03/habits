@@ -75,6 +75,50 @@ final class HabitsUITests: XCTestCase {
         history.tap()
     }
 
+    /// Opens Gym on a temporary store, so the test starts from known data.
+    @MainActor
+    private func launchGym(seeded: Bool) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments += ["-debug.inMemoryStore", "YES", "-debug.seedSampleData", seeded ? "YES" : "NO"]
+        app.launch()
+        app.buttons["space-gym"].tap()
+        XCTAssertTrue(app.buttons["gym-tab-history"].waitForExistence(timeout: 5))
+        app.buttons["gym-tab-history"].tap()
+        return app
+    }
+
+    @MainActor
+    func testNewWorkoutButtonOpensASheetOnBothTabs() throws {
+        let app = launchGym(seeded: false)
+
+        for tab in ["gym-tab-history", "gym-tab-library"] {
+            app.buttons[tab].tap()
+            app.buttons["New workout"].tap()
+            let sheet = app.navigationBars["New workout"]
+            XCTAssertTrue(sheet.waitForExistence(timeout: 5))
+            sheet.buttons["Cancel"].tap()
+            XCTAssertTrue(sheet.waitForNonExistence(timeout: 5))
+        }
+    }
+
+    @MainActor
+    func testNewWorkoutAsksToResumeOrFinishTheCurrentOne() throws {
+        let app = launchGym(seeded: true)
+
+        app.buttons["New workout"].tap()
+        XCTAssertTrue(app.buttons["Resume workout"].waitForExistence(timeout: 5))
+        app.buttons["Resume workout"].tap()
+        let session = app.navigationBars["CHEST and TRI"]
+        XCTAssertTrue(session.waitForExistence(timeout: 5))
+        session.buttons.firstMatch.tap()
+
+        XCTAssertTrue(app.buttons["New workout"].waitForExistence(timeout: 5))
+        app.buttons["New workout"].tap()
+        XCTAssertTrue(app.buttons["Finish workout"].waitForExistence(timeout: 5))
+        app.buttons["Finish workout"].tap()
+        XCTAssertTrue(app.navigationBars["New workout"].waitForExistence(timeout: 5))
+    }
+
     /// Seeds sample data (only into an empty store) and opens the in-progress session by link.
     @MainActor
     func testSessionDeepLinkOpensThatSession() throws {
