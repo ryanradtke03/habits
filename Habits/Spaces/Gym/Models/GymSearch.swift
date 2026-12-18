@@ -27,9 +27,9 @@ struct GymSearch: Equatable {
         matches(session.title) || matchesAny(of: session.groups.flatMap(\.exercises).compactMap(\.exerciseDef))
     }
 
-    /// True when the template's title matches.
+    /// True when the template's title or one of its exercises (movement and variant) matches.
     func matches(_ template: WorkoutTemplate) -> Bool {
-        matches(template.title)
+        matches(template.title) || matchesAny(of: template.groups.flatMap(\.exercises).compactMap(\.exerciseDef))
     }
 
     private func matchesAny(of exercises: [ExerciseDef]) -> Bool {

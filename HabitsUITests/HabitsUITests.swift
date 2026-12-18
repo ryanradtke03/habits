@@ -529,6 +529,23 @@ final class HabitsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["gym-tab-history"].exists)
     }
 
+    @MainActor
+    func testSearchingTheLibraryFindsTitlesAndExercises() throws {
+        let app = launchGym(seeded: true)
+        app.buttons["gym-tab-library"].tap()
+        let legs = app.staticTexts["LEGS"]
+        let shoulders = app.staticTexts["SHOULDERS"]
+        XCTAssertTrue(legs.waitForExistence(timeout: 5))
+
+        _ = search(app, for: "squat")
+        XCTAssertTrue(shoulders.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(legs.exists)
+
+        cancelSearch(app)
+        XCTAssertTrue(shoulders.waitForExistence(timeout: 5))
+        app.buttons["gym-tab-history"].tap()
+    }
+
     /// Seeds sample data (only into an empty store) and opens the in-progress session by link.
     @MainActor
     func testSessionDeepLinkOpensThatSession() throws {

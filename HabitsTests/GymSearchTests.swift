@@ -71,4 +71,17 @@ struct GymSearchTests {
         // The words are in two different exercises.
         #expect(try !#require(GymSearch("incline squat")).matches(session))
     }
+
+    // MARK: - Library
+
+    @Test(arguments: [("push", true), ("incline", true), ("chest", true), ("curl", false)])
+    func findsTemplatesByTitleMovementAndVariant(typed: String, expected: Bool) throws {
+        let template = WorkoutTemplate(title: "Push day")
+        context.insert(template)
+        let group = TemplateGroup(title: "Main", order: 0)
+        template.groups.append(group)
+        group.exercises.append(
+            TemplateExercise(exerciseDef: inclinePress, goalSets: 3, goalReps: 8, order: 0))
+        #expect(try #require(GymSearch(typed)).matches(template) == expected)
+    }
 }
