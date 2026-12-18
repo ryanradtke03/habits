@@ -21,7 +21,7 @@ The first install on a phone needs **Developer Mode** turned on (Settings → Pr
 
 ### Free account limits
 
-- The app stops opening **7 days** after each install. Run it from Xcode again to reinstall. Reinstalling over the app keeps your data. **Deleting the app deletes everything that wasn't exported.**
+- The app stops opening when its provisioning profile expires. That's **7 days after Xcode created the profile**, which can be sooner than 7 days after your latest install. Run it from Xcode again to renew and reinstall. Reinstalling over the app keeps your data. **Deleting the app deletes everything that wasn't exported.**
 - At most 3 self-built apps can be installed at once.
 - App Store, TestFlight, iCloud sync and server-pushed Live Activities need the paid Apple Developer Program.
 
@@ -51,6 +51,23 @@ None of this is compiled into Release builds.
 ### Tests
 
 Press ⌘U to run the unit tests (Swift Testing) and the UI tests (XCUITest). CI runs the unit tests on every pull request.
+
+## Device spike results
+
+Checked on the iPhone 15 Pro (iOS 26) with the **free Personal Team** on Dec 17, 2026. The throwaway spike code is on the [`i6-device-spikes`](https://github.com/ryanradtke03/habits/tree/i6-device-spikes) branch.
+
+### I6b: Live Activity on the free Personal Team: works
+
+- A widget extension (`HabitsWidgets`) signs and installs with the free team. Xcode creates a provisioning profile for the extension's own bundle ID automatically.
+- `Activity.request` starts a Live Activity from the app. It shows on the Lock Screen and in the Dynamic Island, with a running timer.
+- `activity.update(_:)` from the app updates it locally: the set count changed on each "Log set".
+- What it needs: `NSSupportsLiveActivities = YES` in the app's Info.plist, and the `ActivityAttributes` type compiled into both the app and the extension (a shared folder that belongs to both targets).
+- Not tested and not needed: server push updates, which do require the paid program. The plan only uses local updates, so **L1–L4 can go ahead without paying**.
+
+### I6c: Liquid Glass button: works
+
+- A button with `.glassEffect(.regular.interactive(), in: .capsule)` renders as Liquid Glass over a colorful background.
+- With **Reduce Transparency** on, the fallback (`@Environment(\.accessibilityReduceTransparency)` → solid capsule) shows a solid button. M0's glass modifiers (0.4) should use the same pattern.
 
 ## Project layout
 
