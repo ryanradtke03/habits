@@ -63,6 +63,16 @@ struct GymStoreTests {
         #expect(try store.finishedSessions().count == 1)
     }
 
+    @Test func sessionCountIncludesUnfinishedWorkouts() throws {
+        #expect(try store.sessionCount() == 0)
+
+        let session = try store.startSession(from: makeTemplate())
+        #expect(try store.sessionCount() == 1)
+
+        try store.finish(session)
+        #expect(try store.sessionCount() == 1)
+    }
+
     @Test func savingRefreshesViewsThatRanAQuery() throws {
         nonisolated(unsafe) var refreshed = false
         withObservationTracking {

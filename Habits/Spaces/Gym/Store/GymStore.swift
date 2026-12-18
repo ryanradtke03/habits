@@ -60,6 +60,12 @@ final class GymStore {
         )
     }
 
+    /// How many workouts exist, finished or not.
+    func sessionCount() throws -> Int {
+        _ = revision
+        return try context.fetchCount(FetchDescriptor<Session>())
+    }
+
     /// Templates, most recently used first; never-used templates last, by title.
     func templates() throws -> [WorkoutTemplate] {
         let all = try fetch(FetchDescriptor<WorkoutTemplate>(sortBy: [SortDescriptor(\.title)]))

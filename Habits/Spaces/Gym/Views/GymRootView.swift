@@ -85,8 +85,8 @@ struct GymRootView: View {
     @ViewBuilder
     private func content(for tab: GymTab) -> some View {
         switch tab {
-        case .history: GymHistoryView()
-        case .library: GymLibraryView()
+        case .history: GymHistoryView(onStartWorkout: startWorkout)
+        case .library: GymLibraryView { sheet = .createTemplate }
         }
     }
 }

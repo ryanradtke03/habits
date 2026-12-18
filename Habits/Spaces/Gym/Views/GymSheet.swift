@@ -4,24 +4,29 @@ import SwiftUI
 enum GymSheet: String, Identifiable {
     /// The template picker (M4).
     case newWorkout
+    /// The template editor (M5).
+    case createTemplate
 
     var id: Self { self }
 
     var title: String {
         switch self {
         case .newWorkout: "New workout"
+        case .createTemplate: "Create template"
         }
     }
 
     var icon: String {
         switch self {
         case .newWorkout: "figure.strengthtraining.traditional"
+        case .createTemplate: "square.and.pencil"
         }
     }
 
     var message: String {
         switch self {
         case .newWorkout: "Picking a template to start from is coming soon."
+        case .createTemplate: "Building your own templates is coming soon."
         }
     }
 }

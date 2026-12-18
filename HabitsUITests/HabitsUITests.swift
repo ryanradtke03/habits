@@ -102,6 +102,33 @@ final class HabitsUITests: XCTestCase {
     }
 
     @MainActor
+    func testEmptyStatesOfferTheirActions() throws {
+        let app = launchGym(seeded: false)
+
+        XCTAssertTrue(app.staticTexts.matching(labelContaining: "No workouts yet").firstMatch.exists)
+        app.buttons["Start a workout"].tap()
+        let newWorkout = app.navigationBars["New workout"]
+        XCTAssertTrue(newWorkout.waitForExistence(timeout: 5))
+        newWorkout.buttons["Cancel"].tap()
+        XCTAssertTrue(newWorkout.waitForNonExistence(timeout: 5))
+
+        app.buttons["gym-tab-library"].tap()
+        XCTAssertTrue(
+            app.staticTexts.matching(labelContaining: "No templates yet").firstMatch.waitForExistence(timeout: 5))
+        app.buttons["Create template"].tap()
+        XCTAssertTrue(app.navigationBars["Create template"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testSampleDataHidesTheEmptyStates() throws {
+        let app = launchGym(seeded: true)
+
+        XCTAssertFalse(app.buttons["Start a workout"].exists)
+        app.buttons["gym-tab-library"].tap()
+        XCTAssertFalse(app.buttons["Create template"].exists)
+    }
+
+    @MainActor
     func testNewWorkoutAsksToResumeOrFinishTheCurrentOne() throws {
         let app = launchGym(seeded: true)
 
@@ -156,5 +183,12 @@ final class HabitsUITests: XCTestCase {
 
         XCTAssertTrue(app.navigationBars["Habits"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.navigationBars["Gym"].exists)
+    }
+}
+
+extension XCUIElementQuery {
+    /// Elements whose label contains `text`, for views that merge several texts into one element.
+    fileprivate func matching(labelContaining text: String) -> XCUIElementQuery {
+        matching(NSPredicate(format: "label CONTAINS %@", text))
     }
 }

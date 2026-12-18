@@ -2,17 +2,23 @@ import SwiftUI
 
 /// The History tab: finished workouts, newest first. A plain list until week grouping lands in 1.5.
 struct GymHistoryView: View {
+    /// Runs when the empty state's button is tapped. The same action as the + button.
+    let onStartWorkout: () -> Void
+
     @Environment(GymStore.self) private var store
 
     var body: some View {
         let sessions = (try? store.finishedSessions()) ?? []
+        let isEmpty = (try? store.sessionCount()) == 0
 
         ScrollView {
-            if sessions.isEmpty {
+            if isEmpty {
                 EmptyState(
                     "No workouts yet",
                     systemImage: "dumbbell",
-                    message: "Finished workouts show up here."
+                    message: "Start one and it will show up here.",
+                    actionTitle: "Start a workout",
+                    action: onStartWorkout
                 )
             } else {
                 GroupedSection {
@@ -26,13 +32,14 @@ struct GymHistoryView: View {
                 .padding(Spacing.lg)
             }
         }
+        .defaultScrollAnchor(isEmpty ? .center : .top, for: .alignment)
         .scrollEdgeEffectStyle(.soft, for: .vertical)
         .accessibilityIdentifier("gym-history")
     }
 }
 
 #Preview(traits: .sampleData) {
-    GymHistoryView()
+    GymHistoryView {}
         .background(Color.ds.bg)
         .preferredColorScheme(.dark)
 }
