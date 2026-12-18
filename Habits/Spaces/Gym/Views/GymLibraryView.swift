@@ -4,7 +4,7 @@ import SwiftUI
 struct GymLibraryView: View {
     /// Shows only the templates this finds, if there is a search.
     var search: GymSearch?
-    /// Runs when the empty state's button is tapped.
+    /// Runs when "Create template" is tapped, in the list or in the empty state.
     let onCreateTemplate: () -> Void
 
     @Environment(GymStore.self) private var store
@@ -16,7 +16,7 @@ struct GymLibraryView: View {
             if templates.isEmpty {
                 emptyState
             } else {
-                list(of: templates)
+                list(of: templates, canCreate: true)
                     .returnsToTopAfterSearch()
             }
         }
@@ -25,7 +25,7 @@ struct GymLibraryView: View {
             if found.isEmpty {
                 NoSearchResults(search: search)
             } else {
-                list(of: found)
+                list(of: found, canCreate: false)
             }
         }
         .scrollEdgeEffectStyle(.soft, for: .vertical)
@@ -45,11 +45,18 @@ struct GymLibraryView: View {
         .defaultScrollAnchor(.center, for: .alignment)
     }
 
-    private func list(of templates: [WorkoutTemplate]) -> some View {
+    private func list(of templates: [WorkoutTemplate], canCreate: Bool) -> some View {
         ScrollView {
-            GroupedSection {
-                ForEach(templates) { template in
-                    ListRow(template.title)
+            VStack(spacing: Spacing.section) {
+                if canCreate {
+                    GroupedSection {
+                        ListRow("Create template", icon: "plus", action: onCreateTemplate)
+                    }
+                }
+                GroupedSection {
+                    ForEach(templates) { template in
+                        ListRow(template.title)
+                    }
                 }
             }
             .padding(Spacing.lg)

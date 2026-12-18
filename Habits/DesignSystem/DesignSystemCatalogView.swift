@@ -25,6 +25,7 @@
                     CatalogButtons()
                     CatalogStepper()
                     CatalogNoteField()
+                    CatalogTextFieldRow()
                     CatalogSearchBar()
                     CatalogSheet()
                 }
@@ -283,6 +284,16 @@
                 GroupedSection("SearchBar") {
                     ListRow("Show the search bar", icon: "magnifyingglass") { isShown = true }
                 }
+            }
+        }
+    }
+
+    private struct CatalogTextFieldRow: View {
+        @State private var text = ""
+
+        var body: some View {
+            GroupedSection("TextFieldRow") {
+                TextFieldRow("Example title", prompt: "CHEST and TRI", text: $text)
             }
         }
     }

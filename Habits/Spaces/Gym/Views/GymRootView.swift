@@ -64,7 +64,7 @@ struct GymRootView: View {
                     onPick: start(from:)
                 )
             case .createTemplate:
-                CreateTemplatePlaceholderSheet()
+                TemplateEditorSheet()
             }
         }
         .alert("Couldn't start the workout", isPresented: $startFailed) {

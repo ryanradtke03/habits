@@ -169,7 +169,7 @@ final class HabitsUITests: XCTestCase {
         XCTAssertTrue(
             app.staticTexts.matching(labelContaining: "No templates yet").firstMatch.waitForExistence(timeout: 5))
         app.buttons["Create template"].tap()
-        XCTAssertTrue(app.navigationBars["Create template"].waitForExistence(timeout: 5))
+        assertTemplateEditorIsReady(app)
     }
 
     @MainActor
@@ -417,7 +417,8 @@ final class HabitsUITests: XCTestCase {
 
         XCTAssertFalse(app.buttons["Start a workout"].exists)
         app.buttons["gym-tab-library"].tap()
-        XCTAssertFalse(app.buttons["Create template"].exists)
+        XCTAssertTrue(app.buttons["Create template"].waitForExistence(timeout: 5))
+        XCTAssertFalse(element(app, labelContaining: "No templates yet").exists)
     }
 
     @MainActor
@@ -586,8 +587,56 @@ final class HabitsUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["Start from a template"].exists)
 
         create.tap()
-        XCTAssertTrue(app.navigationBars["Create template"].waitForExistence(timeout: 5))
+        assertTemplateEditorIsReady(app)
         XCTAssertFalse(app.navigationBars["New workout"].exists)
+    }
+
+    // MARK: - Template editor
+
+    /// The editor is open on an empty template, with the title ready to type.
+    @MainActor
+    private func assertTemplateEditorIsReady(_ app: XCUIApplication) {
+        let editor = app.navigationBars["Create template"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.textFields["template-title"].exists)
+        XCTAssertTrue(element(app, labelContaining: "No groups yet").exists)
+        XCTAssertTrue(editor.buttons["Cancel"].isEnabled)
+        XCTAssertFalse(editor.buttons["Save"].isEnabled)
+    }
+
+    @MainActor
+    func testCreateTemplateInTheLibraryOpensTheEditor() throws {
+        let app = launchGym(seeded: true)
+        app.buttons["gym-tab-library"].tap()
+        let create = app.buttons["Create template"]
+        XCTAssertTrue(create.waitForExistence(timeout: 5))
+        create.tap()
+        assertTemplateEditorIsReady(app)
+
+        // The whole row opens the keyboard, not only the text in its middle.
+        app.keyboards.buttons["done"].tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+        app.textFields["template-title"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0))
+            .withOffset(CGVector(dx: 0, dy: -8)).tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+
+        // Nothing typed: Cancel closes it without asking.
+        let editor = app.navigationBars["Create template"]
+        editor.buttons["Cancel"].tap()
+        XCTAssertTrue(editor.waitForNonExistence(timeout: 5))
+
+        // Typing needs no tap first. Cancel then asks, so nothing is lost by accident.
+        create.tap()
+        assertTemplateEditorIsReady(app)
+        app.typeText("ARMS")
+        XCTAssertEqual(app.textFields["template-title"].value as? String, "ARMS")
+        editor.buttons["Cancel"].tap()
+        let discard = app.buttons["Discard changes"]
+        XCTAssertTrue(discard.waitForExistence(timeout: 5))
+        discard.tap()
+        XCTAssertTrue(editor.waitForNonExistence(timeout: 5))
+        app.buttons["gym-tab-history"].tap()
     }
 
     /// Seeds sample data (only into an empty store) and opens the in-progress session by link.

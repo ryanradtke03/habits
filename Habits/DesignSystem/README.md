@@ -76,6 +76,7 @@ DesignSystem/
 │   ├── DSPressButtonStyle.swift shared pressed and disabled states
 │   ├── SearchBar.swift          floating search field with clear and cancel (glass)
 │   ├── NoteField.swift          growing text field for notes
+│   ├── TextFieldRow.swift       one-line text field as a section row
 │   ├── SheetScaffold.swift      every sheet's title, Cancel and discard-changes prompt
 │   └── ValueStepper.swift       − value + for reps and weight
 └── DesignSystemCatalogView.swift   every token and component on one screen (Debug menu)
