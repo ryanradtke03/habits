@@ -1,20 +1,21 @@
 import SwiftUI
 
-/// A space's colors: an accent pair that shared components read from the environment.
+/// A space's colors: a primary and accent pair that `Color.ds.primary` and `Color.ds.accent`
+/// read from the environment.
 ///
-/// Neutrals (background, surface, text) are shared by every space and come from the design
-/// system (task 0.1). Hex values may appear only here and in `Palette.swift`.
-struct SpaceTheme: Equatable {
+/// Neutrals (background, surface, text) are shared by every space and live in `Palette.swift`.
+/// Hex values may appear only here and in `Palette.swift`.
+struct SpaceTheme: Equatable, Sendable {
     /// Main actions, logged sets, selected tab.
     let primary: Color
     /// In progress, live timer.
     let accent: Color
 
     /// Used outside any space, such as on the app home screen.
-    static let appDefault = SpaceTheme(primary: Color(hex: 0x00E5FF), accent: Color(hex: 0xFF9E2C))
+    static let appDefault = gym
 
-    /// Gym: cyan and orange.
-    static let gym = SpaceTheme(primary: Color(hex: 0x00E5FF), accent: Color(hex: 0xFF9E2C))
+    /// Gym: cyan #00E5FF and orange #FF9E2C, from the asset catalog.
+    static let gym = SpaceTheme(primary: Color(.gymPrimary), accent: Color(.gymAccent))
 
     /// Placeholder until the Food palette is decided (Q2).
     static let food = SpaceTheme(primary: Color(hex: 0x8A939C), accent: Color(hex: 0x5E666E))

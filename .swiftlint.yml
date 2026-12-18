@@ -20,4 +20,17 @@ line_length:
   ignores_urls: true
 
 identifier_name:
-  excluded: [id, x, y]
+  excluded: [id, x, y, bg, ds]
+
+custom_rules:
+  no_raw_colors:
+    name: "No raw colors"
+    message: "Use Color.ds tokens. Hex values and Color(red:) belong only in Palette.swift and SpaceTheme.swift."
+    regex: '(\b(Color|UIColor)\((\s*\.\w+\s*,)?\s*(red|hex|white):|\b0x[0-9A-Fa-f]{6}\b|#[0-9A-Fa-f]{6}\b)'
+    excluded_match_kinds:
+      - comment
+      - doccomment
+    excluded:
+      - "Palette\\.swift$"
+      - "SpaceTheme\\.swift$"
+    severity: error
