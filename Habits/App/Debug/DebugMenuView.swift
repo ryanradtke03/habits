@@ -52,6 +52,15 @@
                         }
                     }
 
+                    Section("Device spikes") {
+                        NavigationLink("Live Activity (I6b)") {
+                            LiveActivitySpikeView()
+                        }
+                        NavigationLink("Liquid Glass (I6c)") {
+                            GlassSpikeView()
+                        }
+                    }
+
                     Section {
                         Button("Reset data", role: .destructive) {
                             confirmingReset = true

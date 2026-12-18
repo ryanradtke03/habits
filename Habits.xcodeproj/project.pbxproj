@@ -6,6 +6,10 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		A1B2C3D4E5F6A7B8C9D0E24F /* HabitsWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0E241 /* HabitsWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
 /* Begin PBXContainerItemProxy section */
 		A1B2C3D4E5F6A7B8C9D0E207 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -21,12 +25,34 @@
 			remoteGlobalIDString = A1B2C3D4E5F6A7B8C9D0E106;
 			remoteInfo = Habits;
 		};
+		A1B2C3D4E5F6A7B8C9D0E247 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A1B2C3D4E5F6A7B8C9D0E109 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A1B2C3D4E5F6A7B8C9D0E243;
+			remoteInfo = HabitsWidgets;
+		};
 /* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		A1B2C3D4E5F6A7B8C9D0E24E /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				A1B2C3D4E5F6A7B8C9D0E24F /* HabitsWidgets.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		A1B2C3D4E5F6A7B8C9D0E101 /* Habits.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Habits.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A1B2C3D4E5F6A7B8C9D0E201 /* HabitsTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = HabitsTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		A1B2C3D4E5F6A7B8C9D0E221 /* HabitsUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = HabitsUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		A1B2C3D4E5F6A7B8C9D0E241 /* HabitsWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = HabitsWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -39,6 +65,13 @@
 				Spaces/Gym/.gitkeep,
 			);
 			target = A1B2C3D4E5F6A7B8C9D0E106 /* Habits */;
+		};
+		A1B2C3D4E5F6A7B8C9D0E24C /* Exceptions for "HabitsWidgets" folder in "HabitsWidgets" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = A1B2C3D4E5F6A7B8C9D0E243 /* HabitsWidgets */;
 		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
@@ -59,6 +92,19 @@
 		A1B2C3D4E5F6A7B8C9D0E222 /* HabitsUITests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = HabitsUITests;
+			sourceTree = "<group>";
+		};
+		A1B2C3D4E5F6A7B8C9D0E242 /* HabitsWidgets */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				A1B2C3D4E5F6A7B8C9D0E24C /* Exceptions for "HabitsWidgets" folder in "HabitsWidgets" target */,
+			);
+			path = HabitsWidgets;
+			sourceTree = "<group>";
+		};
+		A1B2C3D4E5F6A7B8C9D0E24D /* Shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Shared;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -85,6 +131,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A1B2C3D4E5F6A7B8C9D0E245 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -95,6 +148,8 @@
 				A1B2C3D4E5F6A7B8C9D0E105 /* Products */,
 				A1B2C3D4E5F6A7B8C9D0E202 /* HabitsTests */,
 				A1B2C3D4E5F6A7B8C9D0E222 /* HabitsUITests */,
+				A1B2C3D4E5F6A7B8C9D0E242 /* HabitsWidgets */,
+				A1B2C3D4E5F6A7B8C9D0E24D /* Shared */,
 			);
 			sourceTree = "<group>";
 		};
@@ -104,6 +159,7 @@
 				A1B2C3D4E5F6A7B8C9D0E101 /* Habits.app */,
 				A1B2C3D4E5F6A7B8C9D0E201 /* HabitsTests.xctest */,
 				A1B2C3D4E5F6A7B8C9D0E221 /* HabitsUITests.xctest */,
+				A1B2C3D4E5F6A7B8C9D0E241 /* HabitsWidgets.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -119,14 +175,17 @@
 				A1B2C3D4E5F6A7B8C9D0E107 /* Sources */,
 				A1B2C3D4E5F6A7B8C9D0E103 /* Frameworks */,
 				A1B2C3D4E5F6A7B8C9D0E108 /* Resources */,
+				A1B2C3D4E5F6A7B8C9D0E24E /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 				A1B2C3D4E5F6A7B8C9D0E113 /* PBXTargetDependency */,
+				A1B2C3D4E5F6A7B8C9D0E248 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				A1B2C3D4E5F6A7B8C9D0E102 /* Habits */,
+				A1B2C3D4E5F6A7B8C9D0E24D /* Shared */,
 			);
 			name = Habits;
 			packageProductDependencies = (
@@ -181,6 +240,29 @@
 			productReference = A1B2C3D4E5F6A7B8C9D0E221 /* HabitsUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
+		A1B2C3D4E5F6A7B8C9D0E243 /* HabitsWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A1B2C3D4E5F6A7B8C9D0E24B /* Build configuration list for PBXNativeTarget "HabitsWidgets" */;
+			buildPhases = (
+				A1B2C3D4E5F6A7B8C9D0E244 /* Sources */,
+				A1B2C3D4E5F6A7B8C9D0E245 /* Frameworks */,
+				A1B2C3D4E5F6A7B8C9D0E246 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A1B2C3D4E5F6A7B8C9D0E242 /* HabitsWidgets */,
+				A1B2C3D4E5F6A7B8C9D0E24D /* Shared */,
+			);
+			name = HabitsWidgets;
+			packageProductDependencies = (
+			);
+			productName = HabitsWidgets;
+			productReference = A1B2C3D4E5F6A7B8C9D0E241 /* HabitsWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -201,6 +283,9 @@
 					A1B2C3D4E5F6A7B8C9D0E223 = {
 						CreatedOnToolsVersion = 26.0;
 						TestTargetID = A1B2C3D4E5F6A7B8C9D0E106;
+					};
+					A1B2C3D4E5F6A7B8C9D0E243 = {
+						CreatedOnToolsVersion = 26.0;
 					};
 				};
 			};
@@ -224,6 +309,7 @@
 				A1B2C3D4E5F6A7B8C9D0E106 /* Habits */,
 				A1B2C3D4E5F6A7B8C9D0E203 /* HabitsTests */,
 				A1B2C3D4E5F6A7B8C9D0E223 /* HabitsUITests */,
+				A1B2C3D4E5F6A7B8C9D0E243 /* HabitsWidgets */,
 			);
 		};
 /* End PBXProject section */
@@ -244,6 +330,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		A1B2C3D4E5F6A7B8C9D0E226 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A1B2C3D4E5F6A7B8C9D0E246 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -298,6 +391,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A1B2C3D4E5F6A7B8C9D0E244 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -314,6 +414,11 @@
 			isa = PBXTargetDependency;
 			target = A1B2C3D4E5F6A7B8C9D0E106 /* Habits */;
 			targetProxy = A1B2C3D4E5F6A7B8C9D0E227 /* PBXContainerItemProxy */;
+		};
+		A1B2C3D4E5F6A7B8C9D0E248 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A1B2C3D4E5F6A7B8C9D0E243 /* HabitsWidgets */;
+			targetProxy = A1B2C3D4E5F6A7B8C9D0E247 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -539,6 +644,60 @@
 			};
 			name = Release;
 		};
+		A1B2C3D4E5F6A7B8C9D0E249 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = Y2VN9N6UTP;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = HabitsWidgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = HabitsWidgets;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.ryanradtke.habits.HabitsWidgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		A1B2C3D4E5F6A7B8C9D0E24A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = Y2VN9N6UTP;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = HabitsWidgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = HabitsWidgets;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.ryanradtke.habits.HabitsWidgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -574,6 +733,15 @@
 			buildConfigurations = (
 				A1B2C3D4E5F6A7B8C9D0E229 /* Debug */,
 				A1B2C3D4E5F6A7B8C9D0E22A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A1B2C3D4E5F6A7B8C9D0E24B /* Build configuration list for PBXNativeTarget "HabitsWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A1B2C3D4E5F6A7B8C9D0E249 /* Debug */,
+				A1B2C3D4E5F6A7B8C9D0E24A /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
