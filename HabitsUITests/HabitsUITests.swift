@@ -666,6 +666,47 @@ final class HabitsUITests: XCTestCase {
         XCTAssertTrue(tooLong.waitForNonExistence(timeout: 5))
     }
 
+    @MainActor
+    func testAddingGroupsPutsTheCursorInTheNewTitle() throws {
+        let app = launchGym(seeded: true)
+        app.buttons["gym-tab-library"].tap()
+        app.buttons["Create template"].tap()
+        assertTemplateEditorIsReady(app)
+
+        app.buttons["Add Group"].tap()
+        let firstTitle = app.textFields["group-1-title"]
+        XCTAssertTrue(firstTitle.waitForExistence(timeout: 5))
+        XCTAssertFalse(element(app, labelContaining: "No groups yet").exists)
+        XCTAssertTrue(app.buttons["Add Exercise"].exists)
+        XCTAssertFalse(app.buttons["Add Exercise"].isEnabled)
+        XCTAssertTrue(waitUntil { firstTitle.value(forKey: "hasKeyboardFocus") as? Bool == true })
+        app.typeText("CHEST")
+        XCTAssertEqual(firstTitle.value as? String, "CHEST")
+
+        // Too long a title says so until it fits.
+        let tooLong = app.staticTexts["Use 24 characters or fewer for the title"]
+        app.typeText(String(repeating: "a", count: 20))
+        XCTAssertTrue(tooLong.waitForExistence(timeout: 5))
+        app.typeText(XCUIKeyboardKey.delete.rawValue)
+        XCTAssertTrue(tooLong.waitForNonExistence(timeout: 5))
+
+        let note = app.descendants(matching: .any)["group-1-note"].firstMatch
+        note.tap()
+        app.typeText("Slow on the way down")
+        XCTAssertEqual(note.value as? String, "Slow on the way down")
+
+        // The next group goes below, with the cursor in it and above the keyboard.
+        app.buttons["Add Group"].tap()
+        let secondTitle = app.textFields["group-2-title"]
+        XCTAssertTrue(secondTitle.waitForExistence(timeout: 5))
+        XCTAssertTrue(waitUntil { secondTitle.value(forKey: "hasKeyboardFocus") as? Bool == true })
+        app.typeText("TRI")
+        XCTAssertEqual(secondTitle.value as? String, "TRI")
+        XCTAssertLessThanOrEqual(secondTitle.frame.maxY, app.keyboards.firstMatch.frame.minY)
+        XCTAssertGreaterThan(secondTitle.frame.minY, firstTitle.frame.maxY)
+        XCTAssertFalse(app.navigationBars["Create template"].buttons["Save"].isEnabled)
+    }
+
     /// Seeds sample data (only into an empty store) and opens the in-progress session by link.
     @MainActor
     func testSessionDeepLinkOpensThatSession() throws {

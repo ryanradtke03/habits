@@ -5,13 +5,22 @@ import Foundation
 struct TemplateDraft: Equatable {
     /// Exactly what was typed.
     var title = ""
+    /// In the order they are shown.
+    var groups: [Group] = []
 
     /// What is saved: the title as typed, without the spaces around it.
-    var trimmedTitle: String { title.trimmingCharacters(in: .whitespacesAndNewlines) }
+    var trimmedTitle: String { title.trimmed }
 
-    /// True when there is nothing in it worth keeping. Spaces alone don't count.
+    /// True when there is nothing in it worth keeping. Spaces alone don't count as a title.
     var isEmpty: Bool {
-        trimmedTitle.isEmpty
+        trimmedTitle.isEmpty && groups.isEmpty
+    }
+
+    /// Adds an empty group at the end and returns its ID.
+    mutating func addGroup() -> Group.ID {
+        let group = Group()
+        groups.append(group)
+        return group.id
     }
 
     static let maxTitleLength = 40
@@ -39,8 +48,54 @@ struct TemplateDraft: Equatable {
         if title.isEmpty { return .missing }
         if title.count > Self.maxTitleLength { return .tooLong }
         let isTaken = existingTitles.contains {
-            $0.trimmingCharacters(in: .whitespacesAndNewlines).localizedCaseInsensitiveCompare(title) == .orderedSame
+            $0.trimmed.localizedCaseInsensitiveCompare(title) == .orderedSame
         }
         return isTaken ? .duplicate : nil
     }
+}
+
+extension TemplateDraft {
+    /// Why a group can't be saved.
+    enum GroupProblem: Equatable {
+        case missingTitle
+        case titleTooLong
+        case noteTooLong
+
+        /// One line for the user.
+        var message: String {
+            switch self {
+            case .missingTitle: "Give the group a title"
+            case .titleTooLong: "Use \(Group.maxTitleLength) characters or fewer for the title"
+            case .noteTooLong: "Use \(Group.maxNoteLength) characters or fewer for the note"
+            }
+        }
+    }
+
+    /// A block of exercises, such as CHEST.
+    struct Group: Identifiable, Equatable {
+        let id = UUID()
+        /// Exactly what was typed.
+        var title = ""
+        /// Optional. Exactly what was typed.
+        var note = ""
+
+        static let maxTitleLength = 24
+        static let maxNoteLength = 200
+
+        var trimmedTitle: String { title.trimmed }
+        var trimmedNote: String { note.trimmed }
+
+        /// Everything wrong with the title and note, the first to fix first.
+        var problems: [GroupProblem] {
+            var problems: [GroupProblem] = []
+            if trimmedTitle.isEmpty { problems.append(.missingTitle) }
+            if trimmedTitle.count > Self.maxTitleLength { problems.append(.titleTooLong) }
+            if trimmedNote.count > Self.maxNoteLength { problems.append(.noteTooLong) }
+            return problems
+        }
+    }
+}
+
+extension String {
+    fileprivate var trimmed: String { trimmingCharacters(in: .whitespacesAndNewlines) }
 }

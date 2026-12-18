@@ -1,9 +1,11 @@
 import SwiftUI
 
-/// A one-line text field as a row of a `GroupedSection`, at least 44 pt tall.
+/// A text field as a row of a `GroupedSection`, at least 44 pt tall. One line, unless its axis is
+/// vertical: then it grows with its text.
 struct TextFieldRow: View {
     private let label: String
     private let prompt: String
+    private let axis: Axis
     @Binding private var text: String
     @FocusState private var isFocused: Bool
 
@@ -12,14 +14,16 @@ struct TextFieldRow: View {
     ///     section's header says it.
     ///   - prompt: An example shown while the field is empty.
     ///   - text: The text to edit.
-    init(_ label: String, prompt: String, text: Binding<String>) {
+    ///   - axis: `.vertical` for longer text, such as a note.
+    init(_ label: String, prompt: String, text: Binding<String>, axis: Axis = .horizontal) {
         self.label = label
         self.prompt = prompt
         self._text = text
+        self.axis = axis
     }
 
     var body: some View {
-        TextField(label, text: $text, prompt: Text(prompt).foregroundStyle(Color.ds.textSecondary))
+        TextField(label, text: $text, prompt: Text(prompt).foregroundStyle(Color.ds.textSecondary), axis: axis)
             .focused($isFocused)
             .font(Font.ds.body)
             .foregroundStyle(Color.ds.text)

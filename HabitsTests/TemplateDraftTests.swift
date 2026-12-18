@@ -16,6 +16,42 @@ struct TemplateDraftTests {
         #expect(!TemplateDraft(title: "CHEST and TRI").isEmpty)
     }
 
+    // MARK: - Groups
+
+    @Test func addingAGroupAppendsAnEmptyOne() {
+        var draft = TemplateDraft()
+        let first = draft.addGroup()
+        draft.groups[0].title = "CHEST"
+        let second = draft.addGroup()
+
+        #expect(draft.groups.map(\.id) == [first, second])
+        #expect(draft.groups.map(\.title) == ["CHEST", ""])
+        #expect(draft.groups[1].note.isEmpty)
+    }
+
+    @Test func aGroupIsWorthKeeping() {
+        var draft = TemplateDraft()
+        _ = draft.addGroup()
+        #expect(!draft.isEmpty)
+    }
+
+    @Test func aGroupTitleHasOneToTwentyFourCharacters() {
+        func problems(title: String) -> [TemplateDraft.GroupProblem] { TemplateDraft.Group(title: title).problems }
+        let longest = String(repeating: "a", count: 24)
+        #expect(problems(title: "  ") == [.missingTitle])
+        #expect(problems(title: "a").isEmpty)
+        #expect(problems(title: " \(longest) ").isEmpty)
+        #expect(problems(title: longest + "a") == [.titleTooLong])
+    }
+
+    @Test func aGroupNoteIsOptionalAndHasUpToTwoHundredCharacters() {
+        let longest = String(repeating: "a", count: 200)
+        #expect(TemplateDraft.Group(title: "CHEST").problems.isEmpty)
+        #expect(TemplateDraft.Group(title: "CHEST", note: longest + "\n").problems.isEmpty)
+        #expect(TemplateDraft.Group(title: "CHEST", note: longest + "a").problems == [.noteTooLong])
+        #expect(TemplateDraft.Group(title: "", note: longest + "a").problems == [.missingTitle, .noteTooLong])
+    }
+
     // MARK: - Title rules
 
     @Test func theTitleIsTrimmedButOtherwiseKeptAsTyped() {

@@ -150,10 +150,13 @@ extension ContainerValues {
     @Entry var dsSeparatorLeading: CGFloat?
 }
 
-/// Highlights the whole row while pressed, like a Settings row.
+/// Highlights the whole row while pressed, like a Settings row, and fades a disabled one.
 private struct ListRowButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
+            .opacity(isEnabled ? 1 : Color.ds.disabledOpacity)
             .background(configuration.isPressed ? Color.ds.fillStrong : Color.clear)
     }
 }
