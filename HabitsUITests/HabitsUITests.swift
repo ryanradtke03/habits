@@ -28,4 +28,17 @@ final class HabitsUITests: XCTestCase {
         XCTAssertFalse(food.isEnabled)
         XCTAssertFalse(daily.isEnabled)
     }
+
+    @MainActor
+    func testTappingGymPushesItsRootAndBackReturnsHome() throws {
+        let app = XCUIApplication()
+        app.launch()
+
+        app.buttons["space-gym"].tap()
+        let gymBar = app.navigationBars["Gym"]
+        XCTAssertTrue(gymBar.waitForExistence(timeout: 5))
+
+        gymBar.buttons.firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Habits"].waitForExistence(timeout: 5))
+    }
 }
