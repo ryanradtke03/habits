@@ -22,13 +22,17 @@ struct GymSearch: Equatable {
         return !words.isEmpty && words.allSatisfy { candidate.localizedStandardContains($0) }
     }
 
-    /// True when the workout's title matches.
+    /// True when the workout's title or one of its exercises (movement and variant) matches.
     func matches(_ session: Session) -> Bool {
-        matches(session.title)
+        matches(session.title) || matchesAny(of: session.groups.flatMap(\.exercises).compactMap(\.exerciseDef))
     }
 
     /// True when the template's title matches.
     func matches(_ template: WorkoutTemplate) -> Bool {
         matches(template.title)
+    }
+
+    private func matchesAny(of exercises: [ExerciseDef]) -> Bool {
+        exercises.contains { matches($0.displayName) }
     }
 }

@@ -1,10 +1,17 @@
 import Foundation
+import SwiftData
 import Testing
 
 @testable import Habits
 
 @MainActor
 struct GymSearchTests {
+    let context: ModelContext
+
+    init() throws {
+        context = ModelContext(try AppModelContainer.inMemory())
+    }
+
     private func matches(_ typed: String, _ candidate: String) throws -> Bool {
         try #require(GymSearch(typed)).matches(candidate)
     }
@@ -33,5 +40,35 @@ struct GymSearchTests {
         #expect(try matches("chest press – incline", "Chest press (Incline machine)"))
         #expect(try matches("🔥", "🔥 Arms"))
         #expect(try !matches("-", "LEGS"))
+    }
+
+    // MARK: - History
+
+    private let inclinePress = ExerciseDef(movement: "Chest press", variant: "Incline machine")
+    private let squat = ExerciseDef(movement: "Squat")
+
+    private func makeSession(title: String, exercises: [ExerciseDef?]) -> Session {
+        let session = Session(title: title)
+        context.insert(session)
+        for (order, exercise) in exercises.enumerated() {
+            let group = SessionGroup(title: "Group \(order)", order: order)
+            session.groups.append(group)
+            group.exercises.append(SessionExercise(exerciseDef: exercise, goalSets: 3, goalReps: 8, order: 0))
+        }
+        return session
+    }
+
+    @Test(arguments: ["push", "incline", "CHEST PRESS", "squat"])
+    func findsSessionsByTitleMovementAndVariant(typed: String) throws {
+        let session = makeSession(title: "Push day", exercises: [inclinePress, squat])
+        #expect(try #require(GymSearch(typed)).matches(session))
+    }
+
+    @Test func skipsSessionsWithoutAMatch() throws {
+        // nil: an exercise that was deleted from the library.
+        let session = makeSession(title: "Push day", exercises: [inclinePress, squat, nil])
+        #expect(try !#require(GymSearch("curl")).matches(session))
+        // The words are in two different exercises.
+        #expect(try !#require(GymSearch("incline squat")).matches(session))
     }
 }

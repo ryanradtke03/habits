@@ -455,11 +455,58 @@ final class HabitsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Cancel search"].waitForNonExistence(timeout: 5))
     }
 
+    /// The first button with this label that can be tapped. While search results cover the History
+    /// list, UI tests still see its rows, although they are hidden from VoiceOver.
+    @MainActor
+    private func tappable(_ app: XCUIApplication, labelContaining text: String) -> XCUIElement? {
+        app.buttons.matching(labelContaining: text).allElementsBoundByIndex.first { $0.isHittable }
+    }
+
     @MainActor
     private func waitUntil(_ condition: @escaping @MainActor () -> Bool) -> Bool {
         let expectation = XCTNSPredicateExpectation(
             predicate: NSPredicate { _, _ in MainActor.assumeIsolated { condition() } }, object: nil)
         return XCTWaiter.wait(for: [expectation], timeout: 10) == .completed
+    }
+
+    @MainActor
+    func testSearchingHistoryFindsTitlesAndExercises() throws {
+        let app = launchGym(seeded: true)
+        let back = "BACK and BI, "
+        XCTAssertTrue(waitUntil { self.tappable(app, labelContaining: back) != nil })
+        let titleHeight = app.navigationBars["Gym"].frame.height
+
+        // Chest day has an incline dumbbell bench press.
+        let field = search(app, for: "INCLINE")
+        XCTAssertTrue(waitUntil { self.tappable(app, labelContaining: back) == nil })
+        XCTAssertNotNil(tappable(app, labelContaining: "CHEST and TRI, "))
+        XCTAssertNotNil(tappable(app, labelContaining: "Resume"))
+
+        app.buttons["Clear search"].tap()
+        XCTAssertTrue(waitUntil { self.tappable(app, labelContaining: back) != nil })
+        // The list is at the top again after Cancel, with its large title.
+        cancelSearch(app)
+        XCTAssertTrue(waitUntil { abs(app.navigationBars["Gym"].frame.height - titleHeight) <= 2 })
+
+        _ = search(app, for: "leg")
+        XCTAssertTrue(waitUntil { self.tappable(app, labelContaining: back) == nil })
+        try XCTUnwrap(tappable(app, labelContaining: "LEGS, ")).tap()
+        let session = app.navigationBars["LEGS"]
+        XCTAssertTrue(session.waitForExistence(timeout: 5))
+
+        // Back returns to the same results, and the search can still be cancelled.
+        session.buttons.firstMatch.tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertEqual(field.value as? String, "leg")
+        XCTAssertFalse(app.keyboards.firstMatch.exists)
+        // Typing again moves the field up with the keyboard.
+        field.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertLessThanOrEqual(field.frame.maxY, app.keyboards.firstMatch.frame.minY)
+        XCTAssertNil(tappable(app, labelContaining: back))
+        cancelSearch(app)
+        XCTAssertTrue(waitUntil { self.tappable(app, labelContaining: back) != nil })
+        // Known: after opening a result, iOS keeps the title small until the list is next pulled down.
     }
 
     @MainActor
