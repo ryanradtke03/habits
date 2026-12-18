@@ -24,6 +24,7 @@
                     CatalogContentComponents()
                     CatalogButtons()
                     CatalogStepper()
+                    CatalogSheet()
                 }
                 .padding(.horizontal, Spacing.lg)
                 .padding(.bottom, Spacing.section)
@@ -276,6 +277,35 @@
                 ListRow("Reps") { ValueStepper("Reps", value: $reps) }
                 ListRow("Weight") { ValueStepper("Weight", value: $weight) }
             }
+        }
+    }
+
+    private struct CatalogSheet: View {
+        @State private var isPresented = false
+
+        var body: some View {
+            GroupedSection("SheetScaffold", footer: "Once something changes, closing the sheet asks first.") {
+                ListRow("Open a sheet", showsChevron: true) { isPresented = true }
+            }
+            .sheet(isPresented: $isPresented) { CatalogSheetContent() }
+        }
+    }
+
+    private struct CatalogSheetContent: View {
+        @State private var hasChanges = false
+
+        var body: some View {
+            SheetScaffold("Example sheet", hasChanges: hasChanges) {
+                ScrollView {
+                    GroupedSection {
+                        ListRow("Unsaved change") {
+                            Toggle("Unsaved change", isOn: $hasChanges).labelsHidden()
+                        }
+                    }
+                    .padding(Spacing.lg)
+                }
+            }
+            .presentationDetents([.medium, .large])
         }
     }
 

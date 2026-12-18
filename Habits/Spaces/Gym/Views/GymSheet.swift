@@ -35,21 +35,12 @@ enum GymSheet: String, Identifiable {
 struct GymPlaceholderSheet: View {
     let sheet: GymSheet
 
-    @Environment(\.dismiss) private var dismiss
-
     var body: some View {
-        NavigationStack {
+        SheetScaffold(sheet.title) {
             ScrollView {
                 EmptyState("Coming soon", systemImage: sheet.icon, message: sheet.message)
             }
             .defaultScrollAnchor(.center, for: .alignment)
-            .navigationTitle(sheet.title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
-                }
-            }
         }
         .presentationDetents([.medium, .large])
     }

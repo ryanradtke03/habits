@@ -103,6 +103,58 @@ final class HabitsUITests: XCTestCase {
     }
 
     @MainActor
+    private func swipeDown(_ sheet: XCUIElement, in app: XCUIApplication) {
+        let bar = sheet.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        bar.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
+    }
+
+    @MainActor
+    func testSheetsCloseWithASwipeDown() throws {
+        let app = launchGym(seeded: false)
+        app.buttons["New workout"].tap()
+        let sheet = app.navigationBars["New workout"]
+        XCTAssertTrue(sheet.waitForExistence(timeout: 5))
+
+        swipeDown(sheet, in: app)
+        XCTAssertTrue(sheet.waitForNonExistence(timeout: 5))
+    }
+
+    /// No Gym sheet holds edits yet, so this uses the example in the design catalog.
+    @MainActor
+    func testClosingASheetWithChangesAsksFirst() throws {
+        let app = XCUIApplication()
+        app.launch()
+        app.buttons["Debug menu"].tap()
+        app.buttons["Design catalog"].tap()
+        let open = app.buttons["Open a sheet"]
+        for _ in 0..<15 where !open.isHittable { app.swipeUp(velocity: .fast) }
+        let sheet = app.navigationBars["Example sheet"]
+        let discard = app.buttons["Discard changes"]
+
+        // Unchanged: Cancel closes it without asking.
+        open.tap()
+        XCTAssertTrue(sheet.waitForExistence(timeout: 5))
+        sheet.buttons["Cancel"].tap()
+        XCTAssertTrue(sheet.waitForNonExistence(timeout: 5))
+
+        // Changed: a swipe down asks, and tapping away keeps the sheet open.
+        open.tap()
+        XCTAssertTrue(sheet.waitForExistence(timeout: 5))
+        app.switches["Unsaved change"].firstMatch.tap()
+        swipeDown(sheet, in: app)
+        XCTAssertTrue(discard.waitForExistence(timeout: 5))
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)).tap()
+        XCTAssertTrue(discard.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(sheet.exists)
+
+        // Changed: Cancel asks too, and discarding closes it.
+        sheet.buttons["Cancel"].tap()
+        XCTAssertTrue(discard.waitForExistence(timeout: 5))
+        discard.tap()
+        XCTAssertTrue(sheet.waitForNonExistence(timeout: 5))
+    }
+
+    @MainActor
     func testEmptyStatesOfferTheirActions() throws {
         let app = launchGym(seeded: false)
 
