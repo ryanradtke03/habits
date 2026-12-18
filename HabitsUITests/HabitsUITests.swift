@@ -576,6 +576,20 @@ final class HabitsUITests: XCTestCase {
         XCTAssertTrue(element(app, labelContaining: "0 sets").exists)
     }
 
+    @MainActor
+    func testCreateNewTemplateInThePickerOpensTheEditor() throws {
+        let app = launchGym(seeded: false)
+        app.buttons["New workout"].tap()
+        let create = app.buttons["Create new template"]
+        XCTAssertTrue(create.waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, labelContaining: "Save a workout plan once").exists)
+        XCTAssertFalse(app.staticTexts["Start from a template"].exists)
+
+        create.tap()
+        XCTAssertTrue(app.navigationBars["Create template"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.navigationBars["New workout"].exists)
+    }
+
     /// Seeds sample data (only into an empty store) and opens the in-progress session by link.
     @MainActor
     func testSessionDeepLinkOpensThatSession() throws {

@@ -60,7 +60,7 @@ struct GymRootView: View {
             switch sheet {
             case .newWorkout:
                 TemplatePickerSheet(
-                    onCreateTemplate: { self.sheet = nil },
+                    onCreateTemplate: { self.sheet = .createTemplate },
                     onPick: start(from:)
                 )
             case .createTemplate:
