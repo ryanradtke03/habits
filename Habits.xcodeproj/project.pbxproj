@@ -62,30 +62,6 @@
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
-/* Begin PBXShellScriptBuildPhase section */
-		A1B2C3D4E5F6A7B8C9D0E112 /* swift-format lint */ = {
-			isa = PBXShellScriptBuildPhase;
-			alwaysOutOfDate = 1;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			inputFileListPaths = (
-			);
-			inputPaths = (
-				"$(SRCROOT)/Habits",
-				"$(SRCROOT)/.swift-format",
-			);
-			name = "swift-format lint";
-			outputFileListPaths = (
-			);
-			outputPaths = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/sh;
-			shellScript = "# Lints formatting on every build; warnings show in Xcode.\n# Reformat with: xcrun swift-format format --in-place --recursive Habits\nif xcrun --find swift-format >/dev/null 2>&1; then\n  xcrun swift-format lint --recursive --parallel \"${SRCROOT}/Habits\" || echo \"warning: swift-format lint failed to run\"\nelse\n  echo \"warning: swift-format not found in this Xcode\"\nfi\n";
-		};
-/* End PBXShellScriptBuildPhase section */
-
 /* Begin PBXFrameworksBuildPhase section */
 		A1B2C3D4E5F6A7B8C9D0E103 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
@@ -206,23 +182,6 @@
 		};
 /* End PBXNativeTarget section */
 
-/* Begin PBXTargetDependency section */
-		A1B2C3D4E5F6A7B8C9D0E113 /* PBXTargetDependency */ = {
-			isa = PBXTargetDependency;
-			productRef = A1B2C3D4E5F6A7B8C9D0E115 /* plugin:SwiftLintBuildToolPlugin */;
-		};
-		A1B2C3D4E5F6A7B8C9D0E208 /* PBXTargetDependency */ = {
-			isa = PBXTargetDependency;
-			target = A1B2C3D4E5F6A7B8C9D0E106 /* Habits */;
-			targetProxy = A1B2C3D4E5F6A7B8C9D0E207 /* PBXContainerItemProxy */;
-		};
-		A1B2C3D4E5F6A7B8C9D0E228 /* PBXTargetDependency */ = {
-			isa = PBXTargetDependency;
-			target = A1B2C3D4E5F6A7B8C9D0E106 /* Habits */;
-			targetProxy = A1B2C3D4E5F6A7B8C9D0E227 /* PBXContainerItemProxy */;
-		};
-/* End PBXTargetDependency section */
-
 /* Begin PBXProject section */
 		A1B2C3D4E5F6A7B8C9D0E109 /* Project object */ = {
 			isa = PBXProject;
@@ -234,11 +193,11 @@
 					A1B2C3D4E5F6A7B8C9D0E106 = {
 						CreatedOnToolsVersion = 26.0;
 					};
-					A1B2C3D4E5F6A7B8C9D0E223 = {
+					A1B2C3D4E5F6A7B8C9D0E203 = {
 						CreatedOnToolsVersion = 26.0;
 						TestTargetID = A1B2C3D4E5F6A7B8C9D0E106;
 					};
-					A1B2C3D4E5F6A7B8C9D0E203 = {
+					A1B2C3D4E5F6A7B8C9D0E223 = {
 						CreatedOnToolsVersion = 26.0;
 						TestTargetID = A1B2C3D4E5F6A7B8C9D0E106;
 					};
@@ -292,6 +251,30 @@
 		};
 /* End PBXResourcesBuildPhase section */
 
+/* Begin PBXShellScriptBuildPhase section */
+		A1B2C3D4E5F6A7B8C9D0E112 /* swift-format lint */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/Habits",
+				"$(SRCROOT)/.swift-format",
+			);
+			name = "swift-format lint";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# Lints formatting on every build; warnings show in Xcode.\n# Reformat with: xcrun swift-format format --in-place --recursive Habits\nif xcrun --find swift-format >/dev/null 2>&1; then\n  xcrun swift-format lint --recursive --parallel \"${SRCROOT}/Habits\" || echo \"warning: swift-format lint failed to run\"\nelse\n  echo \"warning: swift-format not found in this Xcode\"\nfi\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
 /* Begin PBXSourcesBuildPhase section */
 		A1B2C3D4E5F6A7B8C9D0E107 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
@@ -315,6 +298,23 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		A1B2C3D4E5F6A7B8C9D0E113 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			productRef = A1B2C3D4E5F6A7B8C9D0E115 /* SwiftLintBuildToolPlugin */;
+		};
+		A1B2C3D4E5F6A7B8C9D0E208 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A1B2C3D4E5F6A7B8C9D0E106 /* Habits */;
+			targetProxy = A1B2C3D4E5F6A7B8C9D0E207 /* PBXContainerItemProxy */;
+		};
+		A1B2C3D4E5F6A7B8C9D0E228 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A1B2C3D4E5F6A7B8C9D0E106 /* Habits */;
+			targetProxy = A1B2C3D4E5F6A7B8C9D0E227 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		A1B2C3D4E5F6A7B8C9D0E10D /* Debug */ = {
@@ -589,7 +589,7 @@
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
-		A1B2C3D4E5F6A7B8C9D0E115 /* plugin:SwiftLintBuildToolPlugin */ = {
+		A1B2C3D4E5F6A7B8C9D0E115 /* SwiftLintBuildToolPlugin */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = A1B2C3D4E5F6A7B8C9D0E114 /* XCRemoteSwiftPackageReference "SwiftLintPlugins" */;
 			productName = "plugin:SwiftLintBuildToolPlugin";
