@@ -26,6 +26,9 @@ struct DesignColors: Sendable {
     /// Steppers, inputs.
     let fillStrong = Color(.baseText).opacity(0.10)
 
+    /// 0.4. Opacity applied to a disabled control.
+    let disabledOpacity: Double = 0.4
+
     // MARK: Space colors
 
     /// Main actions, logged sets, selected tab.
