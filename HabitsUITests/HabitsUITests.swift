@@ -77,9 +77,10 @@ final class HabitsUITests: XCTestCase {
 
     /// Opens Gym on a temporary store, so the test starts from known data.
     @MainActor
-    private func launchGym(seeded: Bool) -> XCUIApplication {
+    private func launchGym(seeded: Bool, extraArguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments += ["-debug.inMemoryStore", "YES", "-debug.seedSampleData", seeded ? "YES" : "NO"]
+        app.launchArguments += extraArguments
         app.launch()
         app.buttons["space-gym"].tap()
         XCTAssertTrue(app.buttons["gym-tab-history"].waitForExistence(timeout: 5))
@@ -150,6 +151,75 @@ final class HabitsUITests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         row.tap()
         XCTAssertTrue(app.navigationBars["BACK and BI"].waitForExistence(timeout: 5))
+    }
+
+    /// Drags from the left edge of the screen, like the system back gesture.
+    @MainActor
+    private func swipeBackFromEdge(_ app: XCUIApplication) {
+        let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5))
+        let middle = app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5))
+        edge.press(forDuration: 0.05, thenDragTo: middle)
+    }
+
+    @MainActor
+    func testEveryPushedScreenHasABackButtonAndAnEdgeSwipe() throws {
+        let app = launchGym(seeded: true)
+        let gym = app.navigationBars["Gym"]
+        let session = app.navigationBars["CHEST and TRI"]
+
+        app.buttons["Resume"].tap()
+        XCTAssertTrue(session.waitForExistence(timeout: 5))
+        let back = session.buttons.firstMatch
+        XCTAssertFalse(back.label.isEmpty)
+        XCTAssertLessThan(back.frame.midX, app.frame.width / 4)
+        XCTAssertGreaterThanOrEqual(back.frame.width.rounded(), 44)
+        XCTAssertGreaterThanOrEqual(back.frame.height.rounded(), 44)
+        back.tap()
+        XCTAssertTrue(gym.waitForExistence(timeout: 5))
+
+        app.buttons["Resume"].tap()
+        XCTAssertTrue(session.waitForExistence(timeout: 5))
+        swipeBackFromEdge(app)
+        XCTAssertTrue(gym.waitForExistence(timeout: 5))
+
+        swipeBackFromEdge(app)
+        XCTAssertTrue(app.navigationBars["Habits"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testGoingBackKeepsTheScrollPosition() throws {
+        let app = launchGym(seeded: true, extraArguments: ["-debug.sampleSessionCount", "250"])
+
+        let history = app.descendants(matching: .any)["gym-history"].firstMatch
+        for _ in 0..<3 { history.swipeUp() }
+        let rows = app.buttons.matching(labelContaining: "LEGS, ").allElementsBoundByIndex
+        let row = try XCTUnwrap(rows.first { $0.isHittable })
+        let label = row.label
+        let position = row.frame.minY
+
+        row.tap()
+        XCTAssertTrue(app.navigationBars["LEGS"].waitForExistence(timeout: 5))
+        app.navigationBars["LEGS"].buttons.firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Gym"].waitForExistence(timeout: 5))
+
+        let sameRow = app.buttons[label]
+        XCTAssertTrue(sameRow.isHittable)
+        XCTAssertEqual(sameRow.frame.minY, position, accuracy: 2)
+    }
+
+    @MainActor
+    func testGoingBackKeepsTheSelectedTab() throws {
+        let app = launchGym(seeded: true)
+        app.buttons["gym-tab-library"].tap()
+
+        app.open(URL(string: "habits://gym/session/5A3B1E00-0000-4000-8000-0000000000A1")!)
+        let session = app.navigationBars["CHEST and TRI"]
+        XCTAssertTrue(session.waitForExistence(timeout: 5))
+        session.buttons.firstMatch.tap()
+
+        XCTAssertTrue(app.navigationBars["Gym"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["gym-tab-library"].isSelected)
+        app.buttons["gym-tab-history"].tap()
     }
 
     @MainActor
