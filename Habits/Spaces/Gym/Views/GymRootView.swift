@@ -56,7 +56,15 @@ struct GymRootView: View {
             }
         }
         .sheet(item: $sheet) { sheet in
-            GymPlaceholderSheet(sheet: sheet)
+            switch sheet {
+            case .newWorkout:
+                TemplatePickerSheet(
+                    onCreateTemplate: { self.sheet = nil },
+                    onPick: { _ in self.sheet = nil }
+                )
+            case .createTemplate:
+                CreateTemplatePlaceholderSheet()
+            }
         }
         .alert("Couldn't finish the workout", isPresented: $finishFailed) {
         } message: {
