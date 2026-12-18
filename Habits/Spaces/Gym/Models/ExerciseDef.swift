@@ -1,30 +1,32 @@
 import Foundation
 import SwiftData
 
-/// A movement in the exercise library, such as "Bench Press" with the variant "Incline".
-///
-/// Templates and sessions point at an `ExerciseDef` so renaming it (9.2) updates everywhere.
-@Model
-final class ExerciseDef {
-    var movement: String
-    var variant: String?
-    var createdAt: Date
+extension GymSchemaV1 {
+    /// A movement in the exercise library, such as "Bench Press" with the variant "Incline".
+    ///
+    /// Templates and sessions point at an `ExerciseDef` so renaming it (9.2) updates everywhere.
+    @Model
+    final class ExerciseDef {
+        var movement: String
+        var variant: String?
+        var createdAt: Date
 
-    @Relationship(deleteRule: .nullify, inverse: \TemplateExercise.exerciseDef)
-    var templateExercises: [TemplateExercise] = []
+        @Relationship(deleteRule: .nullify, inverse: \TemplateExercise.exerciseDef)
+        var templateExercises: [TemplateExercise] = []
 
-    @Relationship(deleteRule: .nullify, inverse: \SessionExercise.exerciseDef)
-    var sessionExercises: [SessionExercise] = []
+        @Relationship(deleteRule: .nullify, inverse: \SessionExercise.exerciseDef)
+        var sessionExercises: [SessionExercise] = []
 
-    init(movement: String, variant: String? = nil, createdAt: Date = .now) {
-        self.movement = movement
-        self.variant = variant
-        self.createdAt = createdAt
-    }
+        init(movement: String, variant: String? = nil, createdAt: Date = .now) {
+            self.movement = movement
+            self.variant = variant
+            self.createdAt = createdAt
+        }
 
-    /// "Bench Press (Incline)", or just the movement when there is no variant.
-    var displayName: String {
-        guard let variant, !variant.isEmpty else { return movement }
-        return "\(movement) (\(variant))"
+        /// "Bench Press (Incline)", or just the movement when there is no variant.
+        var displayName: String {
+            guard let variant, !variant.isEmpty else { return movement }
+            return "\(movement) (\(variant))"
+        }
     }
 }
