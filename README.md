@@ -25,6 +25,33 @@ The first install on a phone needs **Developer Mode** turned on (Settings → Pr
 - At most 3 self-built apps can be installed at once.
 - App Store, TestFlight, iCloud sync and server-pushed Live Activities need the paid Apple Developer Program.
 
+### Reinstall before it expires
+
+The **Debug menu** (ladybug button, top right of the home screen) shows when this build was made, the day the install expires, and how many days are left. On the phone the date comes from the provisioning profile. In the simulator it's an estimate.
+
+To reinstall, which keeps your data:
+
+1. **Connect the phone.** Either plug it in with a cable, or use Wi-Fi: the phone and the Mac must be on the same network, and the phone must have been paired once over a cable with **Connect via network** turned on (Xcode → Window → Devices and Simulators).
+2. **Unlock the phone.** If it asks, tap **Trust**.
+3. In Xcode, **select the phone** in the device picker in the toolbar.
+4. Press **⌘R** (Run).
+
+Don't delete the app to "fix" an expired install. Running from Xcode again is enough, and deleting it erases all data that hasn't been exported.
+
+### Debug tools
+
+Debug builds have a ladybug button that opens the Debug menu:
+
+- **Seed sample data**: fills an empty store with 4 templates and 8 weeks of workouts at launch and after a reset. Off by default, because a phone build signed with the free team is a Debug build that holds your real data. To seed for one run only, add the launch argument `-debug.seedSampleData YES`.
+- **Design catalog**: every design token and shared component on one screen.
+- **Reset data**: deletes all gym data, then reseeds if seeding is on.
+
+None of this is compiled into Release builds.
+
+### Tests
+
+Press ⌘U to run the unit tests (Swift Testing) and the UI tests (XCUITest). CI runs the unit tests on every pull request.
+
 ## Project layout
 
 ```
