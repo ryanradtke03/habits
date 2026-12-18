@@ -37,5 +37,22 @@
         func insertSampleData(now: Date = .now) throws {
             try SampleData.insert(into: context, now: now)
         }
+
+        /// The launch-time seeding rule: add sample data only into an empty store.
+        /// Returns true if it seeded.
+        @discardableResult
+        func seedSampleDataIfEmpty(now: Date = .now) throws -> Bool {
+            guard try isEmpty() else { return false }
+            try insertSampleData(now: now)
+            return true
+        }
+
+        /// Wipes everything and, if `reseed` is true, adds sample data again.
+        func resetData(reseed: Bool, now: Date = .now) throws {
+            try deleteAllData()
+            if reseed {
+                try insertSampleData(now: now)
+            }
+        }
     }
 #endif

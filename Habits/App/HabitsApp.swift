@@ -17,7 +17,19 @@ struct HabitsApp: App {
             fatalError("Could not open the data store: \(error)")
         }
         modelContainer = container
-        _gymStore = State(initialValue: GymStore(context: container.mainContext))
+        let store = GymStore(context: container.mainContext)
+        _gymStore = State(initialValue: store)
+
+        #if DEBUG
+            // Debug only, only when switched on, and only into an empty store.
+            if DebugFlags.seedSampleData {
+                do {
+                    try store.seedSampleDataIfEmpty()
+                } catch {
+                    print("Sample data seeding failed: \(error)")
+                }
+            }
+        #endif
     }
 
     var body: some Scene {
