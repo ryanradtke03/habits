@@ -20,7 +20,7 @@ line_length:
   ignores_urls: true
 
 identifier_name:
-  excluded: [id, x, y, bg, ds]
+  excluded: [id, x, y, bg, ds, xs, sm, md, lg, xl]
 
 custom_rules:
   no_raw_colors:
@@ -33,4 +33,14 @@ custom_rules:
     excluded:
       - "Palette\\.swift$"
       - "SpaceTheme\\.swift$"
+    severity: error
+  no_raw_layout_numbers:
+    name: "No raw layout numbers"
+    message: "Use Spacing and Radius tokens for padding, stack spacing and corner radii. Add a token before using a new value."
+    regex: '(\.padding\((\s*\.\w+\s*,)?\s*([1-9]|0\.\d*[1-9])|\bspacing:\s*([1-9]|0\.\d*[1-9])|\bcornerRadius:\s*([1-9]|0\.\d*[1-9]))'
+    excluded_match_kinds:
+      - comment
+      - doccomment
+    excluded:
+      - "DesignSystem/Tokens/"
     severity: error

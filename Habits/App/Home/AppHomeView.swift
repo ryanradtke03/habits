@@ -10,13 +10,13 @@ struct AppHomeView: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 12) {
+            VStack(spacing: Spacing.md) {
                 ForEach(registry.spaces) { space in
                     SpaceCardButton(space: space) { onOpen(space.id) }
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 8)
+            .padding(.horizontal, Spacing.lg)
+            .padding(.top, Spacing.sm)
         }
         .navigationTitle("Habits")
     }
@@ -30,7 +30,7 @@ private struct SpaceCardButton: View {
     var body: some View {
         Button(action: action) {
             space.homeCard()
-                .contentShape(.rect(cornerRadius: 20))
+                .contentShape(.rect(cornerRadius: Radius.section))
         }
         .buttonStyle(.plain)
         .disabled(!space.isAvailable)
