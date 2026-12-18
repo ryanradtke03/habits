@@ -15,6 +15,11 @@ enum Motion: CaseIterable, Sendable {
     /// What every preset becomes under Reduce Motion.
     static let reducedFade = Animation.easeInOut(duration: 0.2)
 
+    /// 0.96. How far a button shrinks while pressed. Under Reduce Motion buttons don't scale.
+    static let pressedScale: CGFloat = 0.96
+    /// 0.8. A button's opacity while pressed.
+    static let pressedOpacity: Double = 0.8
+
     /// The spring for this preset.
     var animation: Animation {
         switch self {
