@@ -62,7 +62,12 @@ struct PillButton: View {
 
     @ViewBuilder private var label: some View {
         if let systemImage {
-            Label(title, systemImage: systemImage)
+            // Not a `Label`: inside a `List` it reserves an icon column and pushes the title away.
+            HStack(spacing: Spacing.sm) {
+                Image(systemName: systemImage)
+                    .accessibilityHidden(true)
+                Text(title)
+            }
         } else {
             Text(title)
         }

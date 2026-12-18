@@ -253,7 +253,9 @@ final class HabitsUITests: XCTestCase {
         let history = app.descendants(matching: .any)["gym-history"].firstMatch
         for _ in 0..<3 { history.swipeUp() }
         let rows = app.buttons.matching(labelContaining: "LEGS, ").allElementsBoundByIndex
-        let row = try XCTUnwrap(rows.first { $0.isHittable })
+        // In the middle of the screen, clear of the status bar and the tab bar.
+        let middle = (app.frame.height * 0.25)...(app.frame.height * 0.75)
+        let row = try XCTUnwrap(rows.first { middle.contains($0.frame.midY) })
         let label = row.label
         let position = row.frame.minY
 
@@ -384,6 +386,29 @@ final class HabitsUITests: XCTestCase {
         let bar = app.navigationBars["CHEST and TRI"]
         XCTAssertTrue(bar.waitForExistence(timeout: 5))
         XCTAssertFalse(bar.buttons["Edit"].exists)
+    }
+
+    @MainActor
+    func testSwipingAHistoryRowDeletesItAfterConfirming() throws {
+        let app = launchGym(seeded: true)
+        let rows = app.buttons.matching(labelContaining: "BACK and BI, ")
+        let label = rows.firstMatch.label
+        let row = app.buttons[label]
+        let confirm = app.buttons["Delete workout"]
+
+        // Tapping away from the question keeps the workout.
+        row.swipeLeft()
+        app.buttons["Delete"].firstMatch.tap()
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
+        XCTAssertTrue(confirm.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(row.exists)
+
+        row.swipeLeft()
+        app.buttons["Delete"].firstMatch.tap()
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        confirm.tap()
+        XCTAssertTrue(row.waitForNonExistence(timeout: 5))
     }
 
     @MainActor

@@ -194,4 +194,42 @@ struct SessionDetailTests {
         set.weightOrZero = 45
         #expect(set.weight == 45)
     }
+
+    // MARK: - Deleting
+
+    @Test func deletingASessionRemovesItsContentsAndKeepsTheRest() throws {
+        let session = try makeSession()
+        let template = WorkoutTemplate(title: "LEGS")
+        context.insert(template)
+        session.template = template
+        let other = Session(title: "PUSH", createdAt: start, finishedAt: start, status: .finished)
+        context.insert(other)
+        try store.save()
+
+        try store.delete(session)
+
+        #expect(try store.finishedSessions().map(\.title) == ["PUSH"])
+        #expect(try context.fetchCount(FetchDescriptor<SessionGroup>()) == 0)
+        #expect(try context.fetchCount(FetchDescriptor<SessionExercise>()) == 0)
+        #expect(try context.fetchCount(FetchDescriptor<SetEntry>()) == 0)
+        #expect(try store.templates().map(\.title) == ["LEGS"])
+        #expect(try context.fetchCount(FetchDescriptor<ExerciseDef>()) == 2)
+        #expect(!context.hasChanges)
+    }
+
+    @Test func deletingTheOnlyWorkoutOfAWeekRemovesItsHeading() throws {
+        let now = Date.now
+        let lastYear = now.addingTimeInterval(-400 * 86_400)
+        for date in [now, lastYear] {
+            context.insert(Session(title: "LEGS", createdAt: date, finishedAt: date, status: .finished))
+        }
+        try store.save()
+        #expect(SessionHistory.sections(for: try store.finishedSessions(), now: now).count == 2)
+
+        try store.delete(try #require(try store.finishedSessions().first))
+
+        let sections = SessionHistory.sections(for: try store.finishedSessions(), now: now)
+        #expect(sections.count == 1)
+        #expect(sections.first?.title != "This Week")
+    }
 }

@@ -164,6 +164,19 @@ final class GymStore {
             }
         }
 
+        try saveOrRollBack()
+    }
+
+    /// Deletes a session with its groups, exercises and sets. The template and the exercise
+    /// library stay. Cannot be undone.
+    ///
+    /// If saving fails, the session stays and the error is thrown.
+    func delete(_ session: Session) throws {
+        context.delete(session)
+        try saveOrRollBack()
+    }
+
+    private func saveOrRollBack() throws {
         do {
             try save()
         } catch {
