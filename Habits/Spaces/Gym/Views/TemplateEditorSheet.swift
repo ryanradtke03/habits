@@ -2,6 +2,8 @@ import SwiftUI
 
 /// The sheet that builds a workout template: a title, then groups of exercises.
 struct TemplateEditorSheet: View {
+    @Environment(GymStore.self) private var store
+
     @State private var draft = TemplateDraft()
     @FocusState private var isTitleFocused: Bool
 
@@ -9,7 +11,7 @@ struct TemplateEditorSheet: View {
         SheetScaffold("Create template", hasChanges: !draft.isEmpty) {
             ScrollView {
                 VStack(spacing: Spacing.section) {
-                    GroupedSection("Title") {
+                    GroupedSection("Title", error: titleError) {
                         TextFieldRow("Template title", prompt: "CHEST and TRI", text: $draft.title)
                             .focused($isTitleFocused)
                             // Titles like "TRI" are not typos.
@@ -36,9 +38,16 @@ struct TemplateEditorSheet: View {
         }
         .onAppear { isTitleFocused = true }
     }
+
+    /// What to fix in the typed title. An empty one isn't called wrong before the user gets to it.
+    private var titleError: String? {
+        guard !draft.isEmpty else { return nil }
+        let titles = ((try? store.templates()) ?? []).map(\.title)
+        return draft.titleProblem(existingTitles: titles)?.message
+    }
 }
 
-#Preview {
+#Preview(traits: .sampleData) {
     TemplateEditorSheet()
         .spaceTheme(.gym)
         .preferredColorScheme(.dark)

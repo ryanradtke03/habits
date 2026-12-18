@@ -639,6 +639,33 @@ final class HabitsUITests: XCTestCase {
         app.buttons["gym-tab-history"].tap()
     }
 
+    @MainActor
+    func testTheTemplateTitleExplainsWhatIsWrong() throws {
+        let app = launchGym(seeded: true)
+        app.buttons["gym-tab-library"].tap()
+        app.buttons["Create template"].tap()
+        assertTemplateEditorIsReady(app)
+        let duplicate = app.staticTexts["A template with this name exists"]
+        let tooLong = app.staticTexts["Use 40 characters or fewer"]
+        XCTAssertFalse(duplicate.exists)
+
+        app.typeText(" legs ")
+        XCTAssertTrue(duplicate.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.navigationBars["Create template"].buttons["Save"].isEnabled)
+
+        app.typeText("day")
+        XCTAssertTrue(duplicate.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(app.textFields["template-title"].value as? String, " legs day")
+
+        // "legs day" is 8 characters: 32 more fit, the next one doesn't.
+        app.typeText(String(repeating: "a", count: 32))
+        XCTAssertFalse(tooLong.exists)
+        app.typeText("a")
+        XCTAssertTrue(tooLong.waitForExistence(timeout: 5))
+        app.typeText(XCUIKeyboardKey.delete.rawValue)
+        XCTAssertTrue(tooLong.waitForNonExistence(timeout: 5))
+    }
+
     /// Seeds sample data (only into an empty store) and opens the in-progress session by link.
     @MainActor
     func testSessionDeepLinkOpensThatSession() throws {

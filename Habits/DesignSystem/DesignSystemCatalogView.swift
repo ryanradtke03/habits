@@ -292,7 +292,7 @@
         @State private var text = ""
 
         var body: some View {
-            GroupedSection("TextFieldRow") {
+            GroupedSection("TextFieldRow", error: text.isEmpty ? nil : "An error replaces the footer") {
                 TextFieldRow("Example title", prompt: "CHEST and TRI", text: $text)
             }
         }

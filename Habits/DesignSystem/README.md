@@ -66,7 +66,7 @@ DesignSystem/
 ├── Materials/
 │   └── Glass.swift        .dsGlass(), .dsGlassTinted()
 ├── Components/
-│   ├── GroupedSection.swift     rows on a fill with separators, header and footer
+│   ├── GroupedSection.swift     rows on a fill with separators, header, footer and error
 │   ├── SectionHeader.swift      footnote header with optional accessory
 │   ├── ListRow.swift            title, subtitle, icon, value, chevron, accessory
 │   ├── EmptyState.swift         icon, title, message, optional action
