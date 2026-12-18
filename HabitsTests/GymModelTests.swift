@@ -11,7 +11,8 @@ struct GymModelTests {
 
     init() throws {
         container = try ModelContainer(
-            for: ExerciseDef.self, WorkoutTemplate.self, Session.self,
+            for: Schema(versionedSchema: GymSchemaV1.self),
+            migrationPlan: GymMigrationPlan.self,
             configurations: ModelConfiguration(isStoredInMemoryOnly: true)
         )
         context = ModelContext(container)
