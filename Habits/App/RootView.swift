@@ -1,3 +1,4 @@
+import SwiftData
 import SwiftUI
 
 /// Placeholder root. Replaced by AppHome in I5b.
@@ -15,4 +16,5 @@ struct RootView: View {
 
 #Preview {
     RootView()
+        .modelContainer(try! AppModelContainer.inMemory())  // swiftlint:disable:this force_try
 }
