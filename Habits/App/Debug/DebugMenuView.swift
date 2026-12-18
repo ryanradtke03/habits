@@ -64,10 +64,7 @@
 
         private func resetData() {
             do {
-                try store.deleteAllData()
-                if seedSampleData {
-                    try store.insertSampleData()
-                }
+                try store.resetData(reseed: seedSampleData)
                 status = seedSampleData ? "Data reset and reseeded." : "Data deleted."
             } catch {
                 status = "Reset failed: \(error.localizedDescription)"
@@ -75,10 +72,7 @@
         }
     }
 
-    #Preview {
-        // swiftlint:disable:next force_try
-        let container = try! AppModelContainer.inMemory()
+    #Preview(traits: .sampleData) {
         DebugMenuView()
-            .environment(GymStore(context: container.mainContext))
     }
 #endif

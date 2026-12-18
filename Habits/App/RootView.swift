@@ -32,7 +32,6 @@ struct RootView: View {
     }
 }
 
-#Preview {
+#Preview(traits: .sampleData) {
     RootView()
-        .modelContainer(try! AppModelContainer.inMemory())  // swiftlint:disable:this force_try
 }
