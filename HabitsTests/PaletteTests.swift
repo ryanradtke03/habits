@@ -5,10 +5,10 @@ import Testing
 
 @MainActor
 struct PaletteTests {
-    private func environment(theme: SpaceTheme = .gym) -> EnvironmentValues {
+    private func environment(theme: SpaceTheme? = nil) -> EnvironmentValues {
         var environment = EnvironmentValues()
         environment.colorScheme = .dark
-        environment.spaceTheme = theme
+        environment.spaceTheme = theme ?? .gym
         return environment
     }
 
