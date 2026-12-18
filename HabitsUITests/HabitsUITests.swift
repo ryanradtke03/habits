@@ -41,4 +41,43 @@ final class HabitsUITests: XCTestCase {
         gymBar.buttons.firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Habits"].waitForExistence(timeout: 5))
     }
+
+    /// Seeds sample data (only into an empty store) and opens the in-progress session by link.
+    @MainActor
+    func testSessionDeepLinkOpensThatSession() throws {
+        let app = XCUIApplication()
+        app.launchArguments += ["-debug.seedSampleData", "YES"]
+        app.launch()
+        XCTAssertTrue(app.navigationBars["Habits"].waitForExistence(timeout: 5))
+
+        app.open(URL(string: "habits://gym/session/5A3B1E00-0000-4000-8000-0000000000A1")!)
+
+        XCTAssertTrue(app.navigationBars["CHEST and TRI"].waitForExistence(timeout: 5))
+        // LabeledContent merges "Status" and its value into one accessibility element.
+        let status = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'In progress'"))
+        XCTAssertTrue(status.firstMatch.exists)
+    }
+
+    @MainActor
+    func testUnknownSessionLinkShowsNotFound() throws {
+        let app = XCUIApplication()
+        app.launch()
+        XCTAssertTrue(app.navigationBars["Habits"].waitForExistence(timeout: 5))
+
+        app.open(URL(string: "habits://gym/session/00000000-0000-4000-8000-000000000000")!)
+
+        XCTAssertTrue(app.staticTexts["Workout not found"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testMalformedLinkLeavesTheAppOnHome() throws {
+        let app = XCUIApplication()
+        app.launch()
+        XCTAssertTrue(app.navigationBars["Habits"].waitForExistence(timeout: 5))
+
+        app.open(URL(string: "habits://gym/session/not-a-uuid")!)
+
+        XCTAssertTrue(app.navigationBars["Habits"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.navigationBars["Gym"].exists)
+    }
 }

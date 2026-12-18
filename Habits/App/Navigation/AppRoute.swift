@@ -6,11 +6,14 @@ import SwiftUI
 enum AppRoute: Hashable {
     /// A space's root view, pushed from its home card.
     case space(SpaceID)
+    /// One Gym session, by its stable `Session.uuid`. Reached from `habits://gym/session/<id>`.
+    case gymSession(UUID)
 
     /// The space this route belongs to, which decides its theme.
     var spaceID: SpaceID {
         switch self {
         case .space(let id): id
+        case .gymSession: .gym
         }
     }
 }
@@ -45,6 +48,9 @@ extension SpaceRegistry {
                 space.rootView()
                     .spaceTheme(space.theme)
             }
+        case .gymSession(let id):
+            GymSessionView(sessionID: id)
+                .spaceTheme(theme(for: route))
         }
     }
 }
