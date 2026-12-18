@@ -23,4 +23,9 @@ extension View {
     func dsHaptic(_ haptic: Haptic, trigger: some Equatable) -> some View {
         sensoryFeedback(haptic.feedback, trigger: trigger)
     }
+
+    /// Plays a haptic preset each time `condition` becomes true, e.g. when a dialog opens.
+    func dsHaptic(_ haptic: Haptic, when condition: Bool) -> some View {
+        sensoryFeedback(haptic.feedback, trigger: condition) { _, isTrue in isTrue }
+    }
 }

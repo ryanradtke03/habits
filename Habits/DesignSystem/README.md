@@ -38,11 +38,15 @@ With Reduce Transparency on, glass falls back to a solid `surface` (or solid `pr
 
 Each screen has at most one `TintedButton` (`.dsGlassTinted()`): its main action, such as Finish or +. Secondary actions use `PillButton`, and navigation actions use `GlassIconButton`.
 
-### 5. Space colors come from the environment
+### 5. Sheets use `SheetScaffold`
+
+It gives every sheet a title, Cancel and swipe down to close. Pass `hasChanges:` when the sheet holds unsaved edits and both ways of closing ask "Discard changes?" first. A screen that edits in place uses `.discardChangesDialog` on its Cancel button.
+
+### 6. Space colors come from the environment
 
 `Color.ds.primary`, `accent`, `primaryFill` and `accentFill` take the current space's colors from `\.spaceTheme`, so a component looks right in every space without taking a theme parameter. Neutrals (`bg`, `surface`, `text`, …) are shared by every space.
 
-### 6. Accessibility is part of done
+### 7. Accessibility is part of done
 
 - Everything tappable is at least `Spacing.minTapTarget` (44 pt) in both directions.
 - Icon-only buttons take an accessibility label. The components require it.
@@ -70,6 +74,8 @@ DesignSystem/
 │   ├── TintedButton.swift       the one main action per screen (tinted glass)
 │   ├── PillButton.swift         secondary content action, primary or accent role
 │   ├── DSPressButtonStyle.swift shared pressed and disabled states
+│   ├── NoteField.swift          growing text field for notes
+│   ├── SheetScaffold.swift      every sheet's title, Cancel and discard-changes prompt
 │   └── ValueStepper.swift       − value + for reps and weight
 └── DesignSystemCatalogView.swift   every token and component on one screen (Debug menu)
 ```

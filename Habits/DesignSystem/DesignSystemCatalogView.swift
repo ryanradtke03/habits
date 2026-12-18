@@ -24,6 +24,8 @@
                     CatalogContentComponents()
                     CatalogButtons()
                     CatalogStepper()
+                    CatalogNoteField()
+                    CatalogSheet()
                 }
                 .padding(.horizontal, Spacing.lg)
                 .padding(.bottom, Spacing.section)
@@ -57,7 +59,7 @@
         private let neutrals: [(String, Color)] = [
             ("bg", Color.ds.bg), ("surface", Color.ds.surface), ("text", Color.ds.text),
             ("textSecondary", Color.ds.textSecondary), ("separator", Color.ds.separator),
-            ("fill", Color.ds.fill), ("fillStrong", Color.ds.fillStrong),
+            ("fill", Color.ds.fill), ("fillStrong", Color.ds.fillStrong), ("destructive", Color.ds.destructive),
         ]
         private let spaceColors: [(String, SpaceColor)] = [
             ("primary", Color.ds.primary), ("accent", Color.ds.accent),
@@ -267,6 +269,17 @@
         }
     }
 
+    private struct CatalogNoteField: View {
+        @State private var note = ""
+
+        var body: some View {
+            GroupedSection("NoteField") {
+                NoteField("Workout note", text: $note)
+                    .padding(Spacing.lg)
+            }
+        }
+    }
+
     private struct CatalogStepper: View {
         @State private var reps = 8
         @State private var weight = 62.5
@@ -276,6 +289,35 @@
                 ListRow("Reps") { ValueStepper("Reps", value: $reps) }
                 ListRow("Weight") { ValueStepper("Weight", value: $weight) }
             }
+        }
+    }
+
+    private struct CatalogSheet: View {
+        @State private var isPresented = false
+
+        var body: some View {
+            GroupedSection("SheetScaffold", footer: "Once something changes, closing the sheet asks first.") {
+                ListRow("Open a sheet", showsChevron: true) { isPresented = true }
+            }
+            .sheet(isPresented: $isPresented) { CatalogSheetContent() }
+        }
+    }
+
+    private struct CatalogSheetContent: View {
+        @State private var hasChanges = false
+
+        var body: some View {
+            SheetScaffold("Example sheet", hasChanges: hasChanges) {
+                ScrollView {
+                    GroupedSection {
+                        ListRow("Unsaved change") {
+                            Toggle("Unsaved change", isOn: $hasChanges).labelsHidden()
+                        }
+                    }
+                    .padding(Spacing.lg)
+                }
+            }
+            .presentationDetents([.medium, .large])
         }
     }
 

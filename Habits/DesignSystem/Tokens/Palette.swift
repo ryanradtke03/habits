@@ -26,6 +26,9 @@ struct DesignColors: Sendable {
     /// Steppers, inputs.
     let fillStrong = Color(.baseText).opacity(0.10)
 
+    /// Delete buttons. The system red, which adapts to Increase Contrast.
+    let destructive = Color.red
+
     /// 0.4. Opacity applied to a disabled control.
     let disabledOpacity: Double = 0.4
 

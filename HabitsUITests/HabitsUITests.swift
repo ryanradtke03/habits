@@ -77,9 +77,10 @@ final class HabitsUITests: XCTestCase {
 
     /// Opens Gym on a temporary store, so the test starts from known data.
     @MainActor
-    private func launchGym(seeded: Bool) -> XCUIApplication {
+    private func launchGym(seeded: Bool, extraArguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments += ["-debug.inMemoryStore", "YES", "-debug.seedSampleData", seeded ? "YES" : "NO"]
+        app.launchArguments += extraArguments
         app.launch()
         app.buttons["space-gym"].tap()
         XCTAssertTrue(app.buttons["gym-tab-history"].waitForExistence(timeout: 5))
@@ -99,6 +100,58 @@ final class HabitsUITests: XCTestCase {
             sheet.buttons["Cancel"].tap()
             XCTAssertTrue(sheet.waitForNonExistence(timeout: 5))
         }
+    }
+
+    @MainActor
+    private func swipeDown(_ sheet: XCUIElement, in app: XCUIApplication) {
+        let bar = sheet.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        bar.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
+    }
+
+    @MainActor
+    func testSheetsCloseWithASwipeDown() throws {
+        let app = launchGym(seeded: false)
+        app.buttons["New workout"].tap()
+        let sheet = app.navigationBars["New workout"]
+        XCTAssertTrue(sheet.waitForExistence(timeout: 5))
+
+        swipeDown(sheet, in: app)
+        XCTAssertTrue(sheet.waitForNonExistence(timeout: 5))
+    }
+
+    /// No Gym sheet holds edits yet, so this uses the example in the design catalog.
+    @MainActor
+    func testClosingASheetWithChangesAsksFirst() throws {
+        let app = XCUIApplication()
+        app.launch()
+        app.buttons["Debug menu"].tap()
+        app.buttons["Design catalog"].tap()
+        let open = app.buttons["Open a sheet"]
+        for _ in 0..<15 where !open.isHittable { app.swipeUp(velocity: .fast) }
+        let sheet = app.navigationBars["Example sheet"]
+        let discard = app.buttons["Discard changes"]
+
+        // Unchanged: Cancel closes it without asking.
+        open.tap()
+        XCTAssertTrue(sheet.waitForExistence(timeout: 5))
+        sheet.buttons["Cancel"].tap()
+        XCTAssertTrue(sheet.waitForNonExistence(timeout: 5))
+
+        // Changed: a swipe down asks, and tapping away keeps the sheet open.
+        open.tap()
+        XCTAssertTrue(sheet.waitForExistence(timeout: 5))
+        app.switches["Unsaved change"].firstMatch.tap()
+        swipeDown(sheet, in: app)
+        XCTAssertTrue(discard.waitForExistence(timeout: 5))
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)).tap()
+        XCTAssertTrue(discard.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(sheet.exists)
+
+        // Changed: Cancel asks too, and discarding closes it.
+        sheet.buttons["Cancel"].tap()
+        XCTAssertTrue(discard.waitForExistence(timeout: 5))
+        discard.tap()
+        XCTAssertTrue(sheet.waitForNonExistence(timeout: 5))
     }
 
     @MainActor
@@ -150,6 +203,212 @@ final class HabitsUITests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         row.tap()
         XCTAssertTrue(app.navigationBars["BACK and BI"].waitForExistence(timeout: 5))
+
+        for text in [
+            "Date, ", "Started, ", "Duration, ", "Pull-up", "Goal 4 × 8 · BW", "4 of 4 sets",
+            "Set 1, 8 reps, bodyweight",
+        ] {
+            let element = app.descendants(matching: .any).matching(labelContaining: text).firstMatch
+            XCTAssertTrue(element.exists, text)
+        }
+    }
+
+    /// Drags from the left edge of the screen, like the system back gesture.
+    @MainActor
+    private func swipeBackFromEdge(_ app: XCUIApplication) {
+        let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5))
+        let middle = app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5))
+        edge.press(forDuration: 0.05, thenDragTo: middle)
+    }
+
+    @MainActor
+    func testEveryPushedScreenHasABackButtonAndAnEdgeSwipe() throws {
+        let app = launchGym(seeded: true)
+        let gym = app.navigationBars["Gym"]
+        let session = app.navigationBars["CHEST and TRI"]
+
+        app.buttons["Resume"].tap()
+        XCTAssertTrue(session.waitForExistence(timeout: 5))
+        let back = session.buttons.firstMatch
+        XCTAssertFalse(back.label.isEmpty)
+        XCTAssertLessThan(back.frame.midX, app.frame.width / 4)
+        XCTAssertGreaterThanOrEqual(back.frame.width.rounded(), 44)
+        XCTAssertGreaterThanOrEqual(back.frame.height.rounded(), 44)
+        back.tap()
+        XCTAssertTrue(gym.waitForExistence(timeout: 5))
+
+        app.buttons["Resume"].tap()
+        XCTAssertTrue(session.waitForExistence(timeout: 5))
+        swipeBackFromEdge(app)
+        XCTAssertTrue(gym.waitForExistence(timeout: 5))
+
+        swipeBackFromEdge(app)
+        XCTAssertTrue(app.navigationBars["Habits"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testGoingBackKeepsTheScrollPosition() throws {
+        let app = launchGym(seeded: true, extraArguments: ["-debug.sampleSessionCount", "250"])
+
+        let history = app.descendants(matching: .any)["gym-history"].firstMatch
+        for _ in 0..<3 { history.swipeUp() }
+        let rows = app.buttons.matching(labelContaining: "LEGS, ").allElementsBoundByIndex
+        // In the middle of the screen, clear of the status bar and the tab bar.
+        let middle = (app.frame.height * 0.25)...(app.frame.height * 0.75)
+        let row = try XCTUnwrap(rows.first { middle.contains($0.frame.midY) })
+        let label = row.label
+        let position = row.frame.minY
+
+        row.tap()
+        XCTAssertTrue(app.navigationBars["LEGS"].waitForExistence(timeout: 5))
+        app.navigationBars["LEGS"].buttons.firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Gym"].waitForExistence(timeout: 5))
+
+        let sameRow = app.buttons[label]
+        XCTAssertTrue(sameRow.isHittable)
+        XCTAssertEqual(sameRow.frame.minY, position, accuracy: 2)
+    }
+
+    @MainActor
+    func testGoingBackKeepsTheSelectedTab() throws {
+        let app = launchGym(seeded: true)
+        app.buttons["gym-tab-library"].tap()
+
+        app.open(URL(string: "habits://gym/session/5A3B1E00-0000-4000-8000-0000000000A1")!)
+        let session = app.navigationBars["CHEST and TRI"]
+        XCTAssertTrue(session.waitForExistence(timeout: 5))
+        session.buttons.firstMatch.tap()
+
+        XCTAssertTrue(app.navigationBars["Gym"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["gym-tab-library"].isSelected)
+        app.buttons["gym-tab-history"].tap()
+    }
+
+    @MainActor
+    private func element(_ app: XCUIApplication, labelContaining text: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(labelContaining: text).firstMatch
+    }
+
+    /// Opens the newest finished sample workout in edit mode. Its first exercise is Pull-up, 4 × 8.
+    @MainActor
+    private func editFirstWorkout(_ app: XCUIApplication) -> XCUIElement {
+        app.buttons.matching(labelContaining: "BACK and BI, ").firstMatch.tap()
+        let bar = app.navigationBars["BACK and BI"]
+        XCTAssertTrue(bar.waitForExistence(timeout: 5))
+        bar.buttons["Edit"].tap()
+        XCTAssertTrue(bar.buttons["Done"].waitForExistence(timeout: 5))
+        return bar
+    }
+
+    /// Taps + on the first set's reps stepper, which is one adjustable element for VoiceOver.
+    @MainActor
+    private func addARepToTheFirstSet(_ app: XCUIApplication) {
+        let stepper = app.descendants(matching: .any)["Set 1 reps"].firstMatch
+        XCTAssertTrue(stepper.waitForExistence(timeout: 5))
+        stepper.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5)).tap()
+    }
+
+    @MainActor
+    func testEditingAPastWorkoutSavesWithDone() throws {
+        let app = launchGym(seeded: true)
+        let bar = editFirstWorkout(app)
+
+        // Sets first: the keyboard covers them once the note is being typed.
+        addARepToTheFirstSet(app)
+        app.buttons["Delete set 2"].firstMatch.tap()
+        let note = app.textFields["Workout note"].firstMatch
+        note.tap()
+        note.typeText("Slept badly")
+        bar.buttons["Done"].tap()
+
+        XCTAssertTrue(bar.buttons["Edit"].waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, labelContaining: "Slept badly").exists)
+        XCTAssertTrue(element(app, labelContaining: "3 of 4 sets").exists)
+        XCTAssertTrue(element(app, labelContaining: "Set 1, 9 reps, bodyweight").exists)
+    }
+
+    @MainActor
+    func testCancellingAnEditDiscardsItAfterAsking() throws {
+        let app = launchGym(seeded: true)
+        let bar = editFirstWorkout(app)
+
+        // Nothing changed: Cancel leaves edit mode right away.
+        bar.buttons["Cancel"].tap()
+        XCTAssertTrue(bar.buttons["Edit"].waitForExistence(timeout: 5))
+
+        bar.buttons["Edit"].tap()
+        addARepToTheFirstSet(app)
+        // The back swipe must not throw the edit away.
+        swipeBackFromEdge(app)
+        XCTAssertTrue(bar.buttons["Done"].exists)
+        bar.buttons["Cancel"].tap()
+        let discard = app.buttons["Discard changes"]
+        XCTAssertTrue(discard.waitForExistence(timeout: 5))
+        discard.tap()
+
+        XCTAssertTrue(bar.buttons["Edit"].waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, labelContaining: "Set 1, 8 reps, bodyweight").exists)
+        XCTAssertTrue(element(app, labelContaining: "4 of 4 sets").exists)
+    }
+
+    /// Rows grow in edit mode, so the same exercise must be brought back to the top.
+    @MainActor
+    func testSwitchingToEditModeKeepsThePlace() throws {
+        let app = launchGym(seeded: true)
+        app.buttons.matching(labelContaining: "BACK and BI, ").firstMatch.tap()
+        let bar = app.navigationBars["BACK and BI"]
+        XCTAssertTrue(bar.waitForExistence(timeout: 5))
+        // Drag the third exercise to just under the bar, and let go without a fling.
+        let exercise = app.staticTexts["Lat Pulldown"]
+        let below = bar.frame.maxY + 40
+        for _ in 0..<6 where exercise.frame.midY > below + 20 {
+            let distance = min(exercise.frame.midY - below, app.frame.height * 0.5)
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.8))
+            start.press(
+                forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -distance)), withVelocity: .slow,
+                thenHoldForDuration: 0.3)
+        }
+        XCTAssertEqual(exercise.frame.midY, below, accuracy: 40)
+
+        for button in ["Edit", "Cancel"] {
+            bar.buttons[button].tap()
+            XCTAssertTrue(bar.buttons[button].waitForNonExistence(timeout: 5))
+            // Measured from the bar as it is now: its large title has collapsed.
+            let distance = exercise.frame.midY - bar.frame.maxY
+            XCTAssertTrue((0...60).contains(distance), "\(distance) pt below the bar after \(button)")
+        }
+    }
+
+    @MainActor
+    func testAWorkoutInProgressHasNoEditButton() throws {
+        let app = launchGym(seeded: true)
+        app.buttons["Resume"].tap()
+        let bar = app.navigationBars["CHEST and TRI"]
+        XCTAssertTrue(bar.waitForExistence(timeout: 5))
+        XCTAssertFalse(bar.buttons["Edit"].exists)
+    }
+
+    @MainActor
+    func testSwipingAHistoryRowDeletesItAfterConfirming() throws {
+        let app = launchGym(seeded: true)
+        let rows = app.buttons.matching(labelContaining: "BACK and BI, ")
+        let label = rows.firstMatch.label
+        let row = app.buttons[label]
+        let confirm = app.buttons["Delete workout"]
+
+        // Tapping away from the question keeps the workout.
+        row.swipeLeft()
+        app.buttons["Delete"].firstMatch.tap()
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
+        XCTAssertTrue(confirm.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(row.exists)
+
+        row.swipeLeft()
+        app.buttons["Delete"].firstMatch.tap()
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        confirm.tap()
+        XCTAssertTrue(row.waitForNonExistence(timeout: 5))
     }
 
     @MainActor
@@ -203,7 +462,8 @@ final class HabitsUITests: XCTestCase {
 
         app.open(URL(string: "habits://gym/session/00000000-0000-4000-8000-000000000000")!)
 
-        XCTAssertTrue(app.staticTexts["Workout not found"].waitForExistence(timeout: 5))
+        let notFound = app.staticTexts.matching(labelContaining: "Workout not found").firstMatch
+        XCTAssertTrue(notFound.waitForExistence(timeout: 5))
     }
 
     @MainActor
