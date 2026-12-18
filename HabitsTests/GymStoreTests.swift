@@ -63,6 +63,34 @@ struct GymStoreTests {
         #expect(try store.finishedSessions().count == 1)
     }
 
+    @Test func onlyOneWorkoutCanBeInProgress() throws {
+        let template = makeTemplate()
+        let first = try store.startSession(from: template)
+
+        #expect(throws: GymStoreError.workoutInProgress) {
+            try store.startSession(from: template)
+        }
+        #expect(try store.sessionCount() == 1)
+
+        try store.finish(first)
+        let second = try store.startSession(from: template)
+        #expect(try store.inProgressSession() === second)
+    }
+
+    @Test func setsLoggedCountsEveryExercise() throws {
+        let session = try store.startSession(from: makeTemplate())
+        #expect(session.setsLogged == 0)
+
+        let group = SessionGroup(title: "Accessories", order: 1)
+        session.groups.append(group)
+        group.exercises.append(SessionExercise(exerciseDef: nil, goalSets: 3, goalReps: 12, order: 0))
+        for exercise in session.orderedGroups.flatMap(\.orderedExercises) {
+            try store.logSet(on: exercise, reps: 5, weight: 100)
+        }
+
+        #expect(session.setsLogged == 2)
+    }
+
     @Test func sessionCountIncludesUnfinishedWorkouts() throws {
         #expect(try store.sessionCount() == 0)
 

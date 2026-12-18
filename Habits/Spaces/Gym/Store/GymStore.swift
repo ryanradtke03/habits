@@ -2,6 +2,12 @@ import Foundation
 import Observation
 import SwiftData
 
+/// Why a Gym write was refused.
+enum GymStoreError: Error, Equatable {
+    /// A workout is already in progress. Resume or finish it before starting another.
+    case workoutInProgress
+}
+
 /// The one place Gym screens read and write data, so views stay thin.
 ///
 /// Every write saves right away: a workout logged at the gym must survive the app being killed.
@@ -82,8 +88,13 @@ final class GymStore {
     // MARK: - Writes
 
     /// Starts a session that copies every group, exercise and goal from the template, in order.
+    ///
+    /// Only one workout can be in progress, so this throws `GymStoreError.workoutInProgress` if
+    /// there already is one.
     @discardableResult
     func startSession(from template: WorkoutTemplate, at date: Date = .now) throws -> Session {
+        guard try inProgressSession() == nil else { throw GymStoreError.workoutInProgress }
+
         let session = Session(title: template.title, createdAt: date, template: template)
         context.insert(session)
 

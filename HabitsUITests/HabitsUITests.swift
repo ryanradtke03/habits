@@ -120,6 +120,29 @@ final class HabitsUITests: XCTestCase {
     }
 
     @MainActor
+    func testInProgressCardResumesAndDisappearsOnceFinished() throws {
+        let app = launchGym(seeded: true)
+
+        let resume = app.buttons["Resume"]
+        XCTAssertTrue(resume.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts.matching(labelContaining: "2 sets").firstMatch.exists)
+        resume.tap()
+        let session = app.navigationBars["CHEST and TRI"]
+        XCTAssertTrue(session.waitForExistence(timeout: 5))
+        session.buttons.firstMatch.tap()
+        XCTAssertTrue(resume.waitForExistence(timeout: 5))
+
+        app.buttons["New workout"].tap()
+        XCTAssertTrue(app.buttons["Finish workout"].waitForExistence(timeout: 5))
+        app.buttons["Finish workout"].tap()
+        let sheet = app.navigationBars["New workout"]
+        XCTAssertTrue(sheet.waitForExistence(timeout: 5))
+        sheet.buttons["Cancel"].tap()
+        XCTAssertTrue(sheet.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(resume.exists)
+    }
+
+    @MainActor
     func testSampleDataHidesTheEmptyStates() throws {
         let app = launchGym(seeded: true)
 

@@ -6,9 +6,11 @@ struct GymHistoryView: View {
     let onStartWorkout: () -> Void
 
     @Environment(GymStore.self) private var store
+    @Environment(\.openRoute) private var openRoute
 
     var body: some View {
         let sessions = (try? store.finishedSessions()) ?? []
+        let inProgress = try? store.inProgressSession()
         let isEmpty = (try? store.sessionCount()) == 0
 
         ScrollView {
@@ -21,12 +23,17 @@ struct GymHistoryView: View {
                     action: onStartWorkout
                 )
             } else {
-                GroupedSection {
-                    ForEach(sessions) { session in
-                        ListRow(
-                            session.title,
-                            subtitle: session.createdAt.formatted(date: .abbreviated, time: .omitted)
-                        )
+                VStack(spacing: Spacing.section) {
+                    if let inProgress {
+                        InProgressCard(session: inProgress) { openRoute(.gymSession(inProgress.uuid)) }
+                    }
+                    GroupedSection {
+                        ForEach(sessions) { session in
+                            ListRow(
+                                session.title,
+                                subtitle: session.createdAt.formatted(date: .abbreviated, time: .omitted)
+                            )
+                        }
                     }
                 }
                 .padding(Spacing.lg)
