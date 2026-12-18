@@ -84,6 +84,41 @@ extension SessionDetail.Exercise {
     }
 }
 
+/// The summary numbers for one exercise.
+struct ExerciseTotals: Equatable {
+    let setsDone: Int
+    let goalSets: Int
+    let totalReps: Int
+    /// The heaviest set. Nil when no set has a weight.
+    let topWeight: Double?
+    /// True when every logged set is bodyweight, so there is no top weight to show.
+    let isBodyweight: Bool
+
+    init(_ exercise: SessionDetail.Exercise) {
+        let sets = exercise.sets
+        setsDone = sets.count
+        goalSets = exercise.goalSets
+        totalReps = sets.reduce(0) { $0 + $1.reps }
+        topWeight = sets.filter { !$0.isBodyweight }.compactMap(\.weight).max()
+        isBodyweight = !sets.isEmpty && sets.allSatisfy(\.isBodyweight)
+    }
+
+    /// "3/4". Going past the goal is allowed, so this can read "5/4".
+    var setsText: String { "\(setsDone)/\(goalSets)" }
+
+    /// "185 lb", "BW", or a dash when nothing was weighed.
+    var topWeightText: String {
+        topWeight.map { WeightText.pounds($0) } ?? (isBodyweight ? WeightText.bodyweight : "–")
+    }
+
+    /// What VoiceOver reads for all three numbers.
+    var accessibilityLabel: String {
+        var parts = ["\(setsDone) of \(goalSets) sets", "\(totalReps) total reps"]
+        if let topWeight { parts.append("top weight \(WeightText.number(topWeight)) pounds") }
+        return parts.joined(separator: ", ")
+    }
+}
+
 extension SessionDetail.LoggedSet {
     /// Reps and weight, e.g. "8 × 185 lb", "8 × BW", or "8 reps" when no weight was logged.
     var text: String {

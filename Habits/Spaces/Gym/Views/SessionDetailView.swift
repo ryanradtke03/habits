@@ -71,6 +71,7 @@ private struct ExerciseCard: View {
     var body: some View {
         GroupedSection {
             header
+            ExerciseTotalsRow(totals: ExerciseTotals(exercise))
             if exercise.sets.isEmpty {
                 ListRow("No sets logged")
             }
@@ -106,6 +107,42 @@ private struct ExerciseCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, Spacing.xl)
         .padding(.vertical, Spacing.md)
+    }
+}
+
+/// Sets done, total reps and top weight, side by side. Stacked at accessibility text sizes.
+private struct ExerciseTotalsRow: View {
+    let totals: ExerciseTotals
+
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        let layout =
+            dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.sm))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: Spacing.md))
+
+        layout {
+            number(totals.setsText, label: "Sets")
+            number("\(totals.totalReps)", label: "Total reps")
+            number(totals.topWeightText, label: "Top weight")
+        }
+        .padding(.horizontal, Spacing.xl)
+        .padding(.vertical, Spacing.md)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(totals.accessibilityLabel)
+    }
+
+    private func number(_ value: String, label: String) -> some View {
+        VStack(alignment: .leading, spacing: Spacing.xs) {
+            Text(value)
+                .font(Font.ds.headline.monospacedDigit())
+                .foregroundStyle(Color.ds.text)
+            Text(label)
+                .font(Font.ds.caption)
+                .foregroundStyle(Color.ds.textSecondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

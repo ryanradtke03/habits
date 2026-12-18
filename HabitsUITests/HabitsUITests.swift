@@ -204,7 +204,10 @@ final class HabitsUITests: XCTestCase {
         row.tap()
         XCTAssertTrue(app.navigationBars["BACK and BI"].waitForExistence(timeout: 5))
 
-        for text in ["Date, ", "Started, ", "Duration, ", "Pull-up", "Goal 4 × 8 · BW", "Set 1, 8 reps, bodyweight"] {
+        for text in [
+            "Date, ", "Started, ", "Duration, ", "Pull-up", "Goal 4 × 8 · BW", "4 of 4 sets",
+            "Set 1, 8 reps, bodyweight",
+        ] {
             let element = app.descendants(matching: .any).matching(labelContaining: text).firstMatch
             XCTAssertTrue(element.exists, text)
         }

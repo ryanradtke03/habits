@@ -82,4 +82,31 @@ struct SessionDetailTests {
         #expect(bodyweight.text == "10 × BW")
         #expect(bodyweight.accessibilityLabel(number: 2).hasPrefix("Set 2, 10 reps, bodyweight, "))
     }
+
+    @Test func totalsCountSetsRepsAndTheHeaviestSet() throws {
+        let exercise = SessionDetail(try makeSession()).groups[0].exercises[0]
+        let totals = ExerciseTotals(exercise)
+        #expect(totals.setsDone == 2)
+        #expect(totals.goalSets == 5)
+        #expect(totals.setsText == "2/5")
+        #expect(totals.totalReps == 9)
+        #expect(totals.topWeight == 225)
+        #expect(totals.topWeightText == "225 lb")
+        #expect(totals.accessibilityLabel == "2 of 5 sets, 9 total reps, top weight 225 pounds")
+    }
+
+    @Test func totalsForBodyweightAndEmptyExercises() throws {
+        let detail = SessionDetail(try makeSession())
+
+        let bodyweight = ExerciseTotals(detail.groups[0].exercises[1])
+        #expect(bodyweight.topWeight == nil)
+        #expect(bodyweight.topWeightText == "BW")
+        #expect(bodyweight.totalReps == 10)
+
+        let empty = ExerciseTotals(detail.groups[1].exercises[0])
+        #expect(empty.setsText == "0/3")
+        #expect(empty.totalReps == 0)
+        #expect(empty.topWeightText == "–")
+        #expect(empty.accessibilityLabel == "0 of 3 sets, 0 total reps")
+    }
 }
