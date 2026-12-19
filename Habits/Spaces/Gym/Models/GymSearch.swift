@@ -27,6 +27,13 @@ struct GymSearch: Equatable {
         matches(exercise.displayName)
     }
 
+    /// True when the typed text is the exercise's whole name, not only a part of it.
+    func isName(of exercise: ExerciseDef) -> Bool {
+        [exercise.listName, exercise.displayName].contains {
+            $0.localizedCaseInsensitiveCompare(text) == .orderedSame
+        }
+    }
+
     /// True when the workout's title or one of its exercises (movement and variant) matches.
     func matches(_ session: Session) -> Bool {
         matches(session.title) || matchesAny(of: session.groups.flatMap(\.exercises).compactMap(\.exerciseDef))

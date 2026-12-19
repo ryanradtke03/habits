@@ -176,4 +176,26 @@ struct GymStoreTests {
         try store.save()
         #expect(try store.exercises().map(\.listName) == ["Squat", "Dips", "Curl – Hammer", "Row"])
     }
+
+    @Test func aNewExerciseIsTrimmedAndSaved() throws {
+        let incline = try store.findOrCreateExercise(movement: " Bench Press ", variant: " Incline ")
+        let plain = try store.findOrCreateExercise(movement: "Bench Press", variant: "  ")
+
+        #expect(incline.movement == "Bench Press")
+        #expect(incline.variant == "Incline")
+        #expect(plain.variant == nil)
+        #expect(!context.hasChanges)
+        #expect(try store.exercises().map(\.listName) == ["Bench Press", "Bench Press – Incline"])
+    }
+
+    @Test func theSameMovementAndVariantReusesTheExercise() throws {
+        let incline = try store.findOrCreateExercise(movement: "Bench Press", variant: "Incline")
+        let plain = try store.findOrCreateExercise(movement: "Bench Press", variant: nil)
+
+        #expect(try store.findOrCreateExercise(movement: "bench press ", variant: "INCLINE") === incline)
+        #expect(try store.findOrCreateExercise(movement: "BENCH PRESS", variant: "") === plain)
+        #expect(incline.listName == "Bench Press – Incline")
+        #expect(try store.exercises().count == 2)
+        #expect(try store.exercise(movement: "Bench Press", variant: "Decline") == nil)
+    }
 }

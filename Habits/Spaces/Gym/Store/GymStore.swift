@@ -97,7 +97,30 @@ final class GymStore {
             .map(\.exercise)
     }
 
+    /// The exercise with this movement and variant, or nil if there is none. Upper and lower case
+    /// and spaces around them don't matter, and a blank variant is the same as none.
+    func exercise(movement: String, variant: String?) throws -> ExerciseDef? {
+        func isSame(_ lhs: String?, _ rhs: String?) -> Bool {
+            (lhs ?? "").trimmed.localizedCaseInsensitiveCompare((rhs ?? "").trimmed) == .orderedSame
+        }
+        return try fetch(FetchDescriptor<ExerciseDef>())
+            .first { isSame($0.movement, movement) && isSame($0.variant, variant) }
+    }
+
     // MARK: - Writes
+
+    /// Adds an exercise to the library, or returns the one that already has this movement and
+    /// variant, unchanged.
+    ///
+    /// If saving fails, nothing is added and the error is thrown.
+    func findOrCreateExercise(movement: String, variant: String?) throws -> ExerciseDef {
+        if let existing = try exercise(movement: movement, variant: variant) { return existing }
+        let variant = (variant ?? "").trimmed
+        let exercise = ExerciseDef(movement: movement.trimmed, variant: variant.isEmpty ? nil : variant)
+        context.insert(exercise)
+        try saveOrRollBack()
+        return exercise
+    }
 
     /// Starts a session that copies every group, exercise and goal from the template, in order.
     ///
@@ -208,8 +231,4 @@ final class GymStore {
             }
         }
     }
-}
-
-extension String {
-    fileprivate var trimmed: String { trimmingCharacters(in: .whitespacesAndNewlines) }
 }

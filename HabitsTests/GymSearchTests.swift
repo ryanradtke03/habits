@@ -84,4 +84,12 @@ struct GymSearchTests {
             TemplateExercise(exerciseDef: inclinePress, goalSets: 3, goalReps: 8, order: 0))
         #expect(try #require(GymSearch(typed)).matches(template) == expected)
     }
+
+    @Test func knowsAWholeNameFromAPartOfIt() throws {
+        let hammer = ExerciseDef(movement: "Curl", variant: "Hammer")
+        #expect(try #require(GymSearch("curl – hammer")).isName(of: hammer))
+        #expect(try #require(GymSearch("Curl (Hammer)")).isName(of: hammer))
+        #expect(try !#require(GymSearch("Curl")).isName(of: hammer))
+        #expect(try #require(GymSearch("curl")).isName(of: ExerciseDef(movement: "Curl")))
+    }
 }

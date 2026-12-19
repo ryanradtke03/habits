@@ -109,7 +109,3 @@ extension TemplateDraft {
         }
     }
 }
-
-extension String {
-    fileprivate var trimmed: String { trimmingCharacters(in: .whitespacesAndNewlines) }
-}

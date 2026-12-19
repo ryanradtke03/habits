@@ -734,11 +734,9 @@ final class HabitsUITests: XCTestCase {
         XCTAssertTrue(picker.waitForExistence(timeout: 5))
         let field = app.descendants(matching: .any)["search-field"].firstMatch
         field.tap()
-        field.typeText("zumba")
-        XCTAssertTrue(element(app, labelContaining: "No results for ‘zumba’").waitForExistence(timeout: 5))
-        app.buttons["Clear search"].tap()
         field.typeText("squat")
         XCTAssertTrue(app.buttons["Dips"].waitForNonExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Create ‘squat’"].exists)
         app.buttons["Squat"].tap()
         XCTAssertTrue(picker.waitForNonExistence(timeout: 5))
         XCTAssertGreaterThan(
@@ -751,6 +749,62 @@ final class HabitsUITests: XCTestCase {
         picker.buttons["Cancel"].tap()
         XCTAssertTrue(picker.waitForNonExistence(timeout: 5))
         XCTAssertFalse(element(app, labelContaining: "Dips").exists)
+    }
+
+    @MainActor
+    func testCreatingAnExerciseFromThePicker() throws {
+        let app = launchGym(seeded: false)
+        app.buttons["gym-tab-library"].tap()
+        app.buttons["Create template"].tap()
+        assertTemplateEditorIsReady(app)
+        app.buttons["Add Group"].tap()
+        let addExercise = app.buttons["Add Exercise"]
+        XCTAssertTrue(addExercise.waitForExistence(timeout: 5))
+        addExercise.tap()
+        let picker = app.navigationBars["Add exercise"]
+        XCTAssertTrue(picker.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Create exercise"].waitForExistence(timeout: 5))
+
+        // Nothing found: the form starts with what was typed, with the cursor in the variant.
+        let field = app.descendants(matching: .any)["search-field"].firstMatch
+        field.tap()
+        field.typeText("Curl")
+        app.buttons["Create ‘Curl’"].tap()
+        let form = app.navigationBars["New exercise"]
+        XCTAssertTrue(form.waitForExistence(timeout: 5))
+        let movement = app.textFields["exercise-movement"]
+        let variant = app.textFields["exercise-variant"]
+        XCTAssertEqual(movement.value as? String, "Curl")
+        XCTAssertTrue(waitUntil { variant.value(forKey: "hasKeyboardFocus") as? Bool == true })
+        app.typeText("Hammer")
+        form.buttons["Add"].tap()
+        XCTAssertTrue(form.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(element(app, labelContaining: "Curl – Hammer").waitForExistence(timeout: 5))
+
+        // It is in the library now. A part of its name can still be a new exercise, and the form
+        // needs a movement.
+        addExercise.tap()
+        XCTAssertTrue(app.buttons["Curl – Hammer"].waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("Cur")
+        XCTAssertTrue(app.buttons["Curl – Hammer"].exists)
+        app.buttons["Create ‘Cur’"].tap()
+        XCTAssertTrue(form.waitForExistence(timeout: 5))
+        movement.tap()
+        app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 3))
+        XCTAssertFalse(form.buttons["Add"].isEnabled)
+
+        // The same movement and variant in another case is the same exercise.
+        app.typeText("CURL")
+        variant.tap()
+        app.typeText("hammer")
+        XCTAssertTrue(element(app, labelContaining: "You already have this exercise").waitForExistence(timeout: 5))
+        form.buttons["Add"].tap()
+        XCTAssertTrue(form.waitForNonExistence(timeout: 5))
+        addExercise.tap()
+        XCTAssertTrue(picker.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Curl – Hammer"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons.matching(labelContaining: "Hammer").count, 1)
     }
 
     /// Seeds sample data (only into an empty store) and opens the in-progress session by link.
