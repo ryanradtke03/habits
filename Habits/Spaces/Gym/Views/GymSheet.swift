@@ -6,6 +6,8 @@ enum GymSheet: String, Identifiable {
     case newWorkout
     /// The template editor.
     case createTemplate
+    /// The template editor, opened to start a workout: after saving, the app offers to start it.
+    case createTemplateToStart
 
     var id: Self { self }
 }

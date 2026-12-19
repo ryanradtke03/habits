@@ -11,6 +11,10 @@ struct GymRootView: View {
     @State private var isSearching = false
     @FocusState private var isSearchFocused: Bool
     @State private var sheet: GymSheet?
+    @State private var newTemplate: WorkoutTemplate?
+    /// True from saving a template until its editor is gone. Only then can the app ask to start it.
+    @State private var willOfferStart = false
+    @State private var isOfferingStart = false
     /// The unfinished workout the user must resume or finish before starting another.
     @State private var unfinishedSession: Session?
     @State private var finishFailed = false
@@ -56,16 +60,31 @@ struct GymRootView: View {
                 }
             }
         }
-        .sheet(item: $sheet) { sheet in
+        .sheet(item: $sheet) {
+            isOfferingStart = willOfferStart
+            willOfferStart = false
+        } content: { sheet in
             switch sheet {
             case .newWorkout:
                 TemplatePickerSheet(
-                    onCreateTemplate: { self.sheet = .createTemplate },
+                    onCreateTemplate: { self.sheet = .createTemplateToStart },
                     onPick: start(from:)
                 )
             case .createTemplate:
-                TemplateEditorSheet()
+                TemplateEditorSheet { newTemplate = $0 }
+            case .createTemplateToStart:
+                TemplateEditorSheet { template in
+                    newTemplate = template
+                    selection = .library
+                    willOfferStart = true
+                }
             }
+        }
+        .alert("Start this workout now?", isPresented: $isOfferingStart, presenting: newTemplate) { template in
+            Button("Start") { begin(template) }
+            Button("Not now", role: .cancel) {}
+        } message: { template in
+            Text("\(template.title) is saved in your Library.")
         }
         .alert("Couldn't start the workout", isPresented: $startFailed) {
         } message: {
@@ -130,6 +149,11 @@ struct GymRootView: View {
         // A second tap while the sheet is closing must not start anything.
         guard sheet == .newWorkout else { return }
         sheet = nil
+        begin(template)
+    }
+
+    /// Opens a new workout copied from `template`.
+    private func begin(_ template: WorkoutTemplate) {
         do {
             let session = try store.startSession(from: template)
             open(session)
@@ -144,7 +168,7 @@ struct GymRootView: View {
         case .history:
             GymHistoryView(search: search, onOpen: open, onStartWorkout: startWorkout)
         case .library:
-            GymLibraryView(search: search) { sheet = .createTemplate }
+            GymLibraryView(search: search, newTemplate: newTemplate) { sheet = .createTemplate }
         }
     }
 }

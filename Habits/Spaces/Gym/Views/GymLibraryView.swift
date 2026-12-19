@@ -4,6 +4,8 @@ import SwiftUI
 struct GymLibraryView: View {
     /// Shows only the templates this finds, if there is a search.
     var search: GymSearch?
+    /// The template just created. The list goes to its top, where that one is.
+    var newTemplate: WorkoutTemplate?
     /// Runs when "Create template" is tapped, in the list or in the empty state.
     let onCreateTemplate: () -> Void
 
@@ -18,6 +20,8 @@ struct GymLibraryView: View {
             } else {
                 list(of: templates, canCreate: true)
                     .returnsToTopAfterSearch()
+                    // A new list starts at its top.
+                    .id(newTemplate)
             }
         }
         .searchResults(for: search) { search in

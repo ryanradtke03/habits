@@ -2,6 +2,9 @@ import SwiftUI
 
 /// The sheet that builds a workout template: a title, then groups of exercises.
 struct TemplateEditorSheet: View {
+    /// Runs with the new template as the sheet closes.
+    var onSave: (WorkoutTemplate) -> Void = { _ in }
+
     @Environment(GymStore.self) private var store
 
     @State private var draft = TemplateDraft()
@@ -301,7 +304,7 @@ extension TemplateEditorSheet {
         }
         isSaved = true
         do {
-            try store.createTemplate(from: draft)
+            onSave(try store.createTemplate(from: draft))
             dismiss()
         } catch {
             isSaved = false

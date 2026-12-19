@@ -592,6 +592,65 @@ final class HabitsUITests: XCTestCase {
         XCTAssertFalse(app.navigationBars["New workout"].exists)
     }
 
+    /// Opens the editor from the picker and saves a template with one bodyweight exercise.
+    @MainActor
+    private func createTemplateFromPicker(_ app: XCUIApplication, title: String) {
+        let create = app.buttons["Create new template"]
+        XCTAssertTrue(create.waitForExistence(timeout: 5))
+        create.tap()
+        assertTemplateEditorIsReady(app)
+        app.typeText(title)
+        app.buttons["Add Group"].tap()
+        XCTAssertTrue(
+            waitUntil { app.textFields["group-1-title"].value(forKey: "hasKeyboardFocus") as? Bool == true })
+        app.typeText("TRI")
+        app.buttons["Add Exercise"].tap()
+        XCTAssertTrue(app.buttons["Dips"].waitForExistence(timeout: 5))
+        app.buttons["Dips"].tap()
+        let dips = app.buttons["Dips, 3 × 10, no weight yet"]
+        XCTAssertTrue(dips.waitForExistence(timeout: 5))
+        dips.tap()
+        let goal = app.navigationBars["Goal"]
+        XCTAssertTrue(goal.waitForExistence(timeout: 5))
+        app.switches["Bodyweight (BW)"].switches.firstMatch.tap()
+        goal.buttons["Done"].tap()
+        XCTAssertTrue(goal.waitForNonExistence(timeout: 5))
+        app.navigationBars["Create template"].buttons["Save"].tap()
+    }
+
+    @MainActor
+    func testSavingATemplateFromThePickerOffersToStartIt() throws {
+        let app = launchGym(seeded: true)
+        app.buttons["New workout"].tap()
+        XCTAssertTrue(app.buttons["Finish workout"].waitForExistence(timeout: 5))
+        app.buttons["Finish workout"].tap()
+        let question = app.alerts["Start this workout now?"]
+
+        // Not now: the Library, with the new template first and no workout started.
+        createTemplateFromPicker(app, title: "ARMS")
+        XCTAssertTrue(question.waitForExistence(timeout: 5))
+        XCTAssertTrue(question.staticTexts["ARMS is saved in your Library."].exists)
+        question.buttons["Not now"].tap()
+        XCTAssertTrue(question.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["gym-tab-library"].isSelected)
+        let arms = element(app, labelContaining: "ARMS")
+        XCTAssertTrue(arms.isHittable)
+        XCTAssertLessThan(arms.frame.minY, element(app, labelContaining: "LEGS").frame.minY)
+
+        // Start: straight into the workout. The picker opening shows that none was in progress.
+        app.buttons["New workout"].tap()
+        createTemplateFromPicker(app, title: "DIPS DAY")
+        XCTAssertTrue(question.waitForExistence(timeout: 5))
+        question.buttons["Start"].tap()
+        let session = app.navigationBars["DIPS DAY"]
+        XCTAssertTrue(session.waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, labelContaining: "0 of 3 sets").exists)
+        session.buttons.firstMatch.tap()
+        XCTAssertTrue(app.buttons["gym-tab-library"].waitForExistence(timeout: 5))
+        app.buttons["gym-tab-history"].tap()
+        XCTAssertTrue(element(app, labelContaining: "In progress, DIPS DAY").waitForExistence(timeout: 5))
+    }
+
     // MARK: - Template editor
 
     /// The editor is open on an empty template, with the title ready to type.
@@ -923,9 +982,11 @@ final class HabitsUITests: XCTestCase {
         XCTAssertTrue(goal.waitForNonExistence(timeout: 5))
         XCTAssertFalse(reason("Set a weight or bodyweight").exists)
 
-        // Complete: it closes, and the template is first in the Library.
+        // Complete: it closes, and the template is first in the Library. It only offers to start a
+        // workout when the editor was opened for that.
         save.tap()
         XCTAssertTrue(editor.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(app.alerts["Start this workout now?"].waitForExistence(timeout: 1))
         let arms = element(app, labelContaining: "ARMS")
         XCTAssertTrue(arms.waitForExistence(timeout: 5))
         for other in ["CHEST and TRI", "LEGS"] {
