@@ -1,3 +1,4 @@
+import SwiftData
 import Testing
 
 @testable import Habits
@@ -105,6 +106,39 @@ struct TemplateDraftTests {
 
         #expect(draft.groups[0].exercises.map(\.goal) == [TemplateDraft.Goal()])
         #expect(draft.groups[1].exercises.map(\.goal) == [goal, TemplateDraft.Goal()])
+    }
+
+    // MARK: - Removing
+
+    @Test func removingAnExerciseLeavesItsTwinInPlace() {
+        let squat = ExerciseDef(movement: "Squat")
+        var draft = TemplateDraft()
+        let group = draft.addGroup()
+        draft.addExercise(squat, to: group)
+        draft.addExercise(squat, to: group)
+        let kept = draft.groups[0].exercises[1].id
+
+        draft.removeExercise(draft.groups[0].exercises[0].id)
+        #expect(draft.groups[0].exercises.map(\.id) == [kept])
+    }
+
+    @Test func removingNeverDeletesFromTheLibrary() throws {
+        let store = GymStore(context: ModelContext(try AppModelContainer.inMemory()))
+        let squat = try store.findOrCreateExercise(movement: "Squat", variant: "")
+        let dips = try store.findOrCreateExercise(movement: "Dips", variant: "")
+        var draft = TemplateDraft()
+        let first = draft.addGroup()
+        let second = draft.addGroup()
+        draft.addExercise(squat, to: first)
+        draft.addExercise(dips, to: second)
+
+        draft.removeExercise(draft.groups[0].exercises[0].id)
+        draft.removeGroup(second)
+        try store.save()
+
+        #expect(draft.groups.map(\.id) == [first])
+        #expect(draft.groups[0].exercises.isEmpty)
+        #expect(Set(try store.exercises().map(\.movement)) == ["Squat", "Dips"])
     }
 
     // MARK: - Title rules

@@ -24,6 +24,7 @@
                     CatalogContentComponents()
                     CatalogButtons()
                     CatalogStepper()
+                    CatalogSwipe()
                     CatalogNoteField()
                     CatalogTextFieldRow()
                     CatalogSearchBar()
@@ -320,6 +321,19 @@
                 ListRow("Weight") { ValueStepper("Weight", value: $weight) }
                 ListRow("Typed") {
                     NumberEntryStepper("Typed weight", value: $typedWeight, step: 2.5, range: 0...1000)
+                }
+            }
+        }
+    }
+
+    private struct CatalogSwipe: View {
+        @State private var rows = ["Bench Press", "Cable Fly", "Dips"]
+        @State private var openRow: String?
+
+        var body: some View {
+            GroupedSection("SwipeToRemove", footer: "Swipe a row left.") {
+                ForEach(rows, id: \.self) { row in
+                    ListRow(row).swipeToRemove(row, id: row, openRow: $openRow) { rows.removeAll { $0 == row } }
                 }
             }
         }

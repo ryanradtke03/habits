@@ -11,6 +11,8 @@ struct TemplateEditorSheet: View {
     @State private var pickingFor: TemplateDraft.Group?
     /// The exercise the goal editor is open for.
     @State private var settingGoalFor: TemplateDraft.Exercise?
+    /// The exercise whose Remove button is showing after a swipe.
+    @State private var swipedExercise: TemplateDraft.Exercise.ID?
     @State private var reorder = TemplateReorderController()
     @State private var scrollPosition = ScrollPosition()
     @FocusState private var focus: Field?
@@ -43,8 +45,8 @@ struct TemplateEditorSheet: View {
                             action: addGroup
                         )
                     } else {
-                        ForEach(Array($draft.groups.enumerated()), id: \.element.id) { index, $group in
-                            section(for: $group, number: index + 1)
+                        ForEach(Array(draft.groups.enumerated()), id: \.element.id) { index, group in
+                            section(for: binding(for: group), number: index + 1)
                         }
                         PillButton("Add Group", systemImage: "plus", action: addGroup)
                     }
@@ -61,6 +63,9 @@ struct TemplateEditorSheet: View {
             .scrollPosition($scrollPosition)
             .scrollDisabled(reorder.dragged != nil)
             .scrollDismissesKeyboard(.interactively)
+            .onScrollPhaseChange { _, phase in
+                if phase == .interacting { closeSwipe() }
+            }
             .onGeometryChange(for: CGRect.self) {
                 $0.frame(in: .global)
             } action: {
@@ -88,6 +93,10 @@ struct TemplateEditorSheet: View {
         }
     }
 
+    private func closeSwipe() {
+        withMotion(.quick, reduceMotion: reduceMotion) { swipedExercise = nil }
+    }
+
     private func addGroup() {
         newGroup = draft.addGroup()
     }
@@ -111,6 +120,7 @@ struct TemplateEditorSheet: View {
     private func scrollWhileDragging() async {
         guard reorder.dragged != nil else { return }
         focus = nil
+        closeSwipe()
         let clock = ContinuousClock()
         var last = clock.now
         while !Task.isCancelled {
@@ -161,19 +171,23 @@ struct TemplateEditorSheet: View {
 
     // MARK: - Groups
 
-    @ViewBuilder private func header(for group: TemplateDraft.Group, number: Int) -> some View {
-        // One group alone can't move.
-        if draft.groups.count > 1 {
-            SectionHeader("Group \(number)") {
-                ReorderHandle(
-                    label: "Reorder group \(number)", moveUp: move(group, up: true), moveDown: move(group, up: false)
-                )
-                // In line with the handles of the exercises.
-                .padding(.trailing, Spacing.sm - Spacing.xl)
-            }
-            .reorderDrag(.group(group.id), with: reorder) { drop(.group(group.id)) }
-        } else {
-            SectionHeader("Group \(number)")
+    private func remove(_ group: TemplateDraft.Group) {
+        focus = nil
+        withMotion(.standard, reduceMotion: reduceMotion) { draft.removeGroup(group.id) }
+    }
+
+    private func remove(_ exercise: TemplateDraft.Exercise) {
+        withMotion(.standard, reduceMotion: reduceMotion) { draft.removeExercise(exercise.id) }
+        announce("Removed \(exercise.definition.listName)")
+    }
+
+    /// Finds the group by ID, not position: a removed one can still read its binding once more.
+    private func binding(for group: TemplateDraft.Group) -> Binding<TemplateDraft.Group> {
+        Binding {
+            draft.groups.first { $0.id == group.id } ?? group
+        } set: { newValue in
+            guard let index = draft.groups.firstIndex(where: { $0.id == group.id }) else { return }
+            draft.groups[index] = newValue
         }
     }
 
@@ -183,6 +197,7 @@ struct TemplateEditorSheet: View {
                 focus = nil
                 settingGoalFor = exercise
             }
+            .accessibilityAction(named: "Remove") { remove(exercise) }
             // One exercise in one group can't move.
             if draft.groups.count > 1 || (draft.groups.first?.exercises.count ?? 0) > 1 {
                 ReorderHandle(
@@ -193,6 +208,7 @@ struct TemplateEditorSheet: View {
                 .reorderDrag(.exercise(exercise.id), with: reorder) { drop(.exercise(exercise.id)) }
             }
         }
+        .swipeToRemove(exercise.definition.listName, id: exercise.id, openRow: $swipedExercise) { remove(exercise) }
         .opacity(reorder.dragged == .exercise(exercise.id) ? Color.ds.disabledOpacity : 1)
         .reorderFrame(.exercise(exercise.id), in: reorder)
     }
@@ -203,7 +219,17 @@ struct TemplateEditorSheet: View {
         let problem = group.wrappedValue.problems.first { $0 != .missingTitle }
 
         return VStack(alignment: .leading, spacing: Spacing.sm) {
-            header(for: group.wrappedValue, number: number)
+            TemplateGroupHeader(
+                group: group.wrappedValue,
+                number: number,
+                // One group alone can't move.
+                canMove: draft.groups.count > 1,
+                moveUp: move(group.wrappedValue, up: true),
+                moveDown: move(group.wrappedValue, up: false),
+                reorder: reorder,
+                onDrop: { drop(.group(id)) },
+                onRemove: { remove(group.wrappedValue) }
+            )
             GroupedSection(error: problem?.message) {
                 TextFieldRow("Group \(number) title", prompt: "CHEST", text: group.title)
                     .focused($focus, equals: .groupTitle(id))

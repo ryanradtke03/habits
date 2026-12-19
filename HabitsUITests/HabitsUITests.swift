@@ -903,6 +903,80 @@ final class HabitsUITests: XCTestCase {
         XCTAssertEqual(app.textFields["group-2-title"].value as? String, "CHEST")
     }
 
+    @MainActor
+    func testRemovingExercisesAndGroups() throws {
+        let app = launchGym(seeded: true)
+        app.buttons["gym-tab-library"].tap()
+        app.buttons["Create template"].tap()
+        assertTemplateEditorIsReady(app)
+
+        func pick(_ exercise: String) {
+            app.buttons["Add Exercise"].firstMatch.tap()
+            XCTAssertTrue(app.buttons[exercise].waitForExistence(timeout: 5))
+            app.buttons[exercise].tap()
+            XCTAssertTrue(app.navigationBars["Add exercise"].waitForNonExistence(timeout: 5))
+        }
+        func row(_ exercise: String) -> XCUIElement { app.buttons["\(exercise), 3 × 10, no weight yet"] }
+        func swipeLeft(_ exercise: String, to dx: CGFloat) {
+            let row = row(exercise)
+            row.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5))
+                .press(
+                    forDuration: 0.05, thenDragTo: row.coordinate(withNormalizedOffset: CGVector(dx: dx, dy: 0.5)),
+                    withVelocity: .slow, thenHoldForDuration: 0.2)
+        }
+
+        app.buttons["Add Group"].tap()
+        app.typeText("CHEST")
+        pick("Dips")
+        pick("Cable Fly")
+        pick("Bench Press")
+
+        // A short swipe shows the button. A tap on the row closes it again.
+        swipeLeft("Dips", to: 0.55)
+        let remove = app.buttons["Remove Dips"]
+        XCTAssertTrue(remove.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.navigationBars["Goal"].exists)
+        row("Dips").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(remove.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(app.navigationBars["Goal"].exists)
+
+        // Opening one row closes another, and the button removes it.
+        swipeLeft("Dips", to: 0.55)
+        XCTAssertTrue(remove.waitForExistence(timeout: 5))
+        swipeLeft("Cable Fly", to: 0.55)
+        XCTAssertTrue(app.buttons["Remove Cable Fly"].waitForExistence(timeout: 5))
+        XCTAssertTrue(remove.waitForNonExistence(timeout: 5))
+        app.buttons["Remove Cable Fly"].tap()
+        XCTAssertTrue(row("Cable Fly").waitForNonExistence(timeout: 5))
+
+        // A long swipe removes at once.
+        swipeLeft("Bench Press", to: 0.05)
+        XCTAssertTrue(row("Bench Press").waitForNonExistence(timeout: 5))
+        XCTAssertTrue(row("Dips").exists)
+
+        // An empty group goes right away, even while its title is being typed.
+        app.buttons["Add Group"].tap()
+        app.typeText("TRI")
+        app.buttons["Remove group 2"].tap()
+        XCTAssertTrue(app.textFields["group-2-title"].waitForNonExistence(timeout: 5))
+
+        // One with exercises asks first.
+        app.buttons["Remove group 1"].tap()
+        let confirm = app.buttons["Remove group"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Remove CHEST?"].exists)
+        confirm.tap()
+        XCTAssertTrue(row("Dips").waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Add Group"].waitForExistence(timeout: 5))
+
+        // The exercises are still in the library.
+        app.buttons["Add Group"].tap()
+        app.buttons["Add Exercise"].tap()
+        for exercise in ["Dips", "Cable Fly", "Bench Press"] {
+            XCTAssertTrue(app.buttons[exercise].waitForExistence(timeout: 5), exercise)
+        }
+    }
+
     /// Seeds sample data (only into an empty store) and opens the in-progress session by link.
     @MainActor
     func testSessionDeepLinkOpensThatSession() throws {

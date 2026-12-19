@@ -29,6 +29,15 @@ struct TemplateDraft: Equatable {
         groups[index].exercises.append(Exercise(definition: definition))
     }
 
+    /// Takes an exercise out of the template. It stays in the exercise library.
+    mutating func removeExercise(_ id: Exercise.ID) {
+        for group in groups.indices { groups[group].exercises.removeAll { $0.id == id } }
+    }
+
+    mutating func removeGroup(_ id: Group.ID) {
+        groups.removeAll { $0.id == id }
+    }
+
     mutating func setGoal(_ goal: Goal, for exerciseID: Exercise.ID) {
         for group in groups.indices {
             guard let index = groups[group].exercises.firstIndex(where: { $0.id == exerciseID }) else { continue }

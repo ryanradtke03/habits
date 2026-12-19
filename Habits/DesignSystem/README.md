@@ -77,6 +77,7 @@ DesignSystem/
 │   ├── SearchBar.swift          floating search field with clear and optional cancel (glass)
 │   ├── NoteField.swift          growing text field for notes
 │   ├── TextFieldRow.swift       text field as a section row, one line or growing
+│   ├── SwipeToRemove.swift      swipe a section row left to remove it
 │   ├── SheetScaffold.swift      every sheet's title, Cancel and discard-changes prompt
 │   ├── ValueStepper.swift       − value + for reps and weight
 │   └── NumberEntryStepper.swift − value + where the number can also be typed
