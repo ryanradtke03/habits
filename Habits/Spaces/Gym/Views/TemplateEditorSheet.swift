@@ -11,7 +11,11 @@ struct TemplateEditorSheet: View {
     @State private var pickingFor: TemplateDraft.Group?
     /// The exercise the goal editor is open for.
     @State private var settingGoalFor: TemplateDraft.Exercise?
+    @State private var reorder = TemplateReorderController()
+    @State private var scrollPosition = ScrollPosition()
     @FocusState private var focus: Field?
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private enum Field: Hashable {
         case title
@@ -46,8 +50,24 @@ struct TemplateEditorSheet: View {
                     }
                 }
                 .padding(Spacing.lg)
+                .overlay { ReorderOverlay(draft: draft, reorder: reorder) }
+                .coordinateSpace(.named(TemplateReorderController.contentSpace))
+                .onGeometryChange(for: CGRect.self) {
+                    $0.frame(in: .global)
+                } action: {
+                    reorder.content = $0
+                }
             }
+            .scrollPosition($scrollPosition)
+            .scrollDisabled(reorder.dragged != nil)
             .scrollDismissesKeyboard(.interactively)
+            .onGeometryChange(for: CGRect.self) {
+                $0.frame(in: .global)
+            } action: {
+                reorder.viewport = $0
+            }
+            .task(id: reorder.dragged) { await scrollWhileDragging() }
+            .dsHaptic(.setLogged, trigger: reorder.target(in: draft)?.target)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     // Comes with 5.9.
@@ -85,27 +105,120 @@ struct TemplateEditorSheet: View {
         draft.addExercise(exercise, to: group)
     }
 
+    // MARK: - Reordering
+
+    /// Scrolls while the finger rests near the top or bottom, until the drag ends.
+    private func scrollWhileDragging() async {
+        guard reorder.dragged != nil else { return }
+        focus = nil
+        let clock = ContinuousClock()
+        var last = clock.now
+        while !Task.isCancelled {
+            try? await Task.sleep(for: .milliseconds(16))
+            let now = clock.now
+            if let y = reorder.scrollPosition(after: (now - last) / .seconds(1)) { scrollPosition.scrollTo(y: y) }
+            last = now
+        }
+    }
+
+    private func drop(_ item: TemplateReorderController.Item) {
+        guard let target = reorder.target(in: draft)?.target else { return }
+        withMotion(.standard, reduceMotion: reduceMotion) {
+            switch (item, target) {
+            case (.exercise(let id), .exercise(let gap)): draft.moveExercise(id, to: gap)
+            case (.group(let id), .group(let gap)): draft.moveGroup(id, to: gap)
+            default: break
+            }
+            reorder.end(item)
+        }
+    }
+
+    /// What VoiceOver's "Move up" or "Move down" does to an exercise. Nil when it can't move.
+    private func move(_ exercise: TemplateDraft.Exercise, up upward: Bool) -> (() -> Void)? {
+        guard let gap = draft.gap(movingExercise: exercise.id, up: upward) else { return nil }
+        return {
+            draft.moveExercise(exercise.id, to: gap)
+            guard let number = draft.groups.firstIndex(where: { $0.id == gap.group }),
+                let place = draft.groups[number].exercises.firstIndex(where: { $0.id == exercise.id })
+            else { return }
+            let count = draft.groups[number].exercises.count
+            announce("Moved to group \(number + 1), \(place + 1) of \(count)")
+        }
+    }
+
+    private func move(_ group: TemplateDraft.Group, up upward: Bool) -> (() -> Void)? {
+        guard let gap = draft.gap(movingGroup: group.id, up: upward) else { return nil }
+        return {
+            draft.moveGroup(group.id, to: gap)
+            guard let place = draft.groups.firstIndex(where: { $0.id == group.id }) else { return }
+            announce("Moved to \(place + 1) of \(draft.groups.count)")
+        }
+    }
+
+    private func announce(_ text: String) {
+        AccessibilityNotification.Announcement(text).post()
+    }
+
+    // MARK: - Groups
+
+    @ViewBuilder private func header(for group: TemplateDraft.Group, number: Int) -> some View {
+        // One group alone can't move.
+        if draft.groups.count > 1 {
+            SectionHeader("Group \(number)") {
+                ReorderHandle(
+                    label: "Reorder group \(number)", moveUp: move(group, up: true), moveDown: move(group, up: false)
+                )
+                // In line with the handles of the exercises.
+                .padding(.trailing, Spacing.sm - Spacing.xl)
+            }
+            .reorderDrag(.group(group.id), with: reorder) { drop(.group(group.id)) }
+        } else {
+            SectionHeader("Group \(number)")
+        }
+    }
+
+    private func row(for exercise: TemplateDraft.Exercise) -> some View {
+        HStack(spacing: 0) {
+            ListRow(exercise.definition.listName, subtitle: exercise.goal.text, showsChevron: true) {
+                focus = nil
+                settingGoalFor = exercise
+            }
+            // One exercise in one group can't move.
+            if draft.groups.count > 1 || (draft.groups.first?.exercises.count ?? 0) > 1 {
+                ReorderHandle(
+                    label: "Reorder \(exercise.definition.listName)",
+                    moveUp: move(exercise, up: true), moveDown: move(exercise, up: false)
+                )
+                .padding(.trailing, Spacing.sm)
+                .reorderDrag(.exercise(exercise.id), with: reorder) { drop(.exercise(exercise.id)) }
+            }
+        }
+        .opacity(reorder.dragged == .exercise(exercise.id) ? Color.ds.disabledOpacity : 1)
+        .reorderFrame(.exercise(exercise.id), in: reorder)
+    }
+
     private func section(for group: Binding<TemplateDraft.Group>, number: Int) -> some View {
         let id = group.wrappedValue.id
         // A title still missing isn't called wrong before the user gets to it.
         let problem = group.wrappedValue.problems.first { $0 != .missingTitle }
 
-        return GroupedSection("Group \(number)", error: problem?.message) {
-            TextFieldRow("Group \(number) title", prompt: "CHEST", text: group.title)
-                .focused($focus, equals: .groupTitle(id))
-                .autocorrectionDisabled()
-                .submitLabel(.done)
-                .accessibilityIdentifier("group-\(number)-title")
-            TextFieldRow("Group \(number) note", prompt: "Add a note", text: group.note, axis: .vertical)
-                .accessibilityIdentifier("group-\(number)-note")
-            ForEach(group.wrappedValue.exercises) { exercise in
-                ListRow(exercise.definition.listName, subtitle: exercise.goal.text, showsChevron: true) {
-                    focus = nil
-                    settingGoalFor = exercise
-                }
+        return VStack(alignment: .leading, spacing: Spacing.sm) {
+            header(for: group.wrappedValue, number: number)
+            GroupedSection(error: problem?.message) {
+                TextFieldRow("Group \(number) title", prompt: "CHEST", text: group.title)
+                    .focused($focus, equals: .groupTitle(id))
+                    .autocorrectionDisabled()
+                    .submitLabel(.done)
+                    .accessibilityIdentifier("group-\(number)-title")
+                TextFieldRow("Group \(number) note", prompt: "Add a note", text: group.note, axis: .vertical)
+                    .accessibilityIdentifier("group-\(number)-note")
+                ForEach(group.wrappedValue.exercises) { row(for: $0) }
+                ListRow("Add Exercise", icon: "plus", action: { pickExercise(for: group.wrappedValue) })
+                    .reorderFrame(.addExercise(id), in: reorder)
             }
-            ListRow("Add Exercise", icon: "plus", action: { pickExercise(for: group.wrappedValue) })
         }
+        .opacity(reorder.dragged == .group(id) ? Color.ds.disabledOpacity : 1)
+        .reorderFrame(.group(id), in: reorder)
         .onAppear {
             guard newGroup == id else { return }
             newGroup = nil

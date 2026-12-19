@@ -854,6 +854,55 @@ final class HabitsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Dips, 10 × 8 @ BW"].waitForExistence(timeout: 5))
     }
 
+    @MainActor
+    func testReorderingExercisesAndGroups() throws {
+        let app = launchGym(seeded: true)
+        app.buttons["gym-tab-library"].tap()
+        app.buttons["Create template"].tap()
+        assertTemplateEditorIsReady(app)
+
+        func pick(_ exercise: String, inGroup group: Int) {
+            app.buttons.matching(identifier: "Add Exercise").element(boundBy: group).tap()
+            XCTAssertTrue(app.buttons[exercise].waitForExistence(timeout: 5))
+            app.buttons[exercise].tap()
+            XCTAssertTrue(app.navigationBars["Add exercise"].waitForNonExistence(timeout: 5))
+        }
+        func handle(_ name: String) -> XCUIElement { app.buttons["Reorder \(name)"] }
+        func drag(_ name: String, to other: XCUIElement, dy: CGFloat) {
+            let end = other.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: dy))
+            handle(name).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                .press(forDuration: 0.2, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)
+        }
+        func assertOrder(_ names: [String], line: UInt = #line) {
+            let tops = names.map { handle($0).frame.minY }
+            XCTAssertEqual(tops, tops.sorted(), "\(names)", line: line)
+        }
+
+        // Nothing to reorder with one exercise.
+        app.buttons["Add Group"].tap()
+        app.typeText("CHEST")
+        pick("Dips", inGroup: 0)
+        XCTAssertFalse(handle("Dips").exists)
+        pick("Cable Fly", inGroup: 0)
+        assertOrder(["Dips", "Cable Fly"])
+
+        // Within a group, and into another one.
+        drag("Dips", to: handle("Cable Fly"), dy: 0.9)
+        assertOrder(["Cable Fly", "Dips"])
+        app.buttons["Add Group"].tap()
+        app.typeText("TRI")
+        pick("Pull-up", inGroup: 1)
+        assertOrder(["group 1", "Cable Fly", "Dips", "group 2", "Pull-up"])
+        drag("Cable Fly", to: handle("Pull-up"), dy: 0.9)
+        assertOrder(["group 1", "Dips", "group 2", "Pull-up", "Cable Fly"])
+
+        // A group moves with its exercises.
+        drag("group 2", to: app.textFields["template-title"], dy: 0.5)
+        assertOrder(["group 1", "Pull-up", "Cable Fly", "group 2", "Dips"])
+        XCTAssertEqual(app.textFields["group-1-title"].value as? String, "TRI")
+        XCTAssertEqual(app.textFields["group-2-title"].value as? String, "CHEST")
+    }
+
     /// Seeds sample data (only into an empty store) and opens the in-progress session by link.
     @MainActor
     func testSessionDeepLinkOpensThatSession() throws {
