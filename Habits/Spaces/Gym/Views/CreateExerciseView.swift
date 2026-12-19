@@ -29,8 +29,7 @@ struct CreateExerciseView: View {
         ScrollView {
             VStack(spacing: Spacing.section) {
                 GroupedSection("Movement") {
-                    TextFieldRow("Movement", prompt: "Bench Press", text: $movement)
-                        .focused($focus, equals: .movement)
+                    TextFieldRow("Movement", prompt: "Bench Press", text: $movement, focus: $focus, equals: .movement)
                         .submitLabel(.next)
                         .onSubmit { focus = .variant }
                         .accessibilityIdentifier("exercise-movement")
@@ -39,10 +38,11 @@ struct CreateExerciseView: View {
                     "Variant (optional)",
                     footer: exists ? "You already have this exercise. Add uses that one." : nil
                 ) {
-                    TextFieldRow("Variant, optional", prompt: "Incline", text: $variant)
-                        .focused($focus, equals: .variant)
-                        .submitLabel(.done)
-                        .accessibilityIdentifier("exercise-variant")
+                    TextFieldRow(
+                        "Variant, optional", prompt: "Incline", text: $variant, focus: $focus, equals: .variant
+                    )
+                    .submitLabel(.done)
+                    .accessibilityIdentifier("exercise-variant")
                 }
             }
             .textInputAutocapitalization(.words)

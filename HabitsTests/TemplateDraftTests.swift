@@ -37,7 +37,7 @@ struct TemplateDraftTests {
     }
 
     @Test func aGroupTitleHasOneToTwentyFourCharacters() {
-        func problems(title: String) -> [TemplateDraft.GroupProblem] { TemplateDraft.Group(title: title).problems }
+        func problems(title: String) -> [TemplateDraft.GroupProblem] { group(title: title).problems }
         let longest = String(repeating: "a", count: 24)
         #expect(problems(title: "  ") == [.missingTitle])
         #expect(problems(title: "a").isEmpty)
@@ -47,10 +47,16 @@ struct TemplateDraftTests {
 
     @Test func aGroupNoteIsOptionalAndHasUpToTwoHundredCharacters() {
         let longest = String(repeating: "a", count: 200)
-        #expect(TemplateDraft.Group(title: "CHEST").problems.isEmpty)
-        #expect(TemplateDraft.Group(title: "CHEST", note: longest + "\n").problems.isEmpty)
-        #expect(TemplateDraft.Group(title: "CHEST", note: longest + "a").problems == [.noteTooLong])
-        #expect(TemplateDraft.Group(title: "", note: longest + "a").problems == [.missingTitle, .noteTooLong])
+        #expect(group(title: "CHEST").problems.isEmpty)
+        #expect(group(title: "CHEST", note: longest + "\n").problems.isEmpty)
+        #expect(group(title: "CHEST", note: longest + "a").problems == [.noteTooLong])
+        #expect(group(title: "", note: longest + "a").problems == [.missingTitle, .noteTooLong])
+    }
+
+    /// A group with one exercise, so only its title and note can be wrong.
+    private func group(title: String, note: String = "") -> TemplateDraft.Group {
+        TemplateDraft.Group(
+            title: title, note: note, exercises: [.init(definition: ExerciseDef(movement: "Squat"))])
     }
 
     // MARK: - Exercises
@@ -106,6 +112,55 @@ struct TemplateDraftTests {
 
         #expect(draft.groups[0].exercises.map(\.goal) == [TemplateDraft.Goal()])
         #expect(draft.groups[1].exercises.map(\.goal) == [goal, TemplateDraft.Goal()])
+    }
+
+    // MARK: - Ready to save
+
+    @Test func findsTheTopmostPartToFix() {
+        let squat = ExerciseDef(movement: "Squat")
+        var draft = TemplateDraft()
+        #expect(draft.firstPartToFix(existingTitles: []) == .title)
+        draft.title = "LEGS"
+        #expect(draft.firstPartToFix(existingTitles: ["legs"]) == .title)
+        #expect(draft.firstPartToFix(existingTitles: []) == .groups)
+
+        let first = draft.addGroup()
+        let second = draft.addGroup()
+        #expect(draft.firstPartToFix(existingTitles: []) == .group(first))
+        draft.groups[0].title = "QUADS"
+        #expect(draft.groups[0].problems == [.noExercises])
+        #expect(draft.firstPartToFix(existingTitles: []) == .group(first))
+
+        draft.addExercise(squat, to: first)
+        let exercise = draft.groups[0].exercises[0].id
+        #expect(draft.firstPartToFix(existingTitles: []) == .exercise(exercise))
+        draft.setGoal(.init(weight: 185), for: exercise)
+        #expect(draft.firstPartToFix(existingTitles: []) == .group(second))
+
+        draft.groups[1].title = "CALVES"
+        draft.addExercise(squat, to: second)
+        draft.setGoal(.init(isBodyweight: true), for: draft.groups[1].exercises[0].id)
+        #expect(draft.firstPartToFix(existingTitles: []) == nil)
+    }
+
+    @Test func whatIsMissingIsNamedOnlyOnceChecked() {
+        var draft = TemplateDraft()
+        let id = draft.addGroup()
+        #expect(draft.groups[0].message(checked: []) == nil)
+        #expect(draft.groups[0].message(checked: draft.partIDs) == "Give the group a title")
+
+        draft.groups[0].title = "LEGS"
+        #expect(draft.groups[0].message(checked: draft.partIDs) == "Add at least one exercise")
+
+        // Added after Save was tapped, so its goal isn't called missing yet.
+        let checked = draft.partIDs
+        draft.addExercise(ExerciseDef(movement: "Squat"), to: id)
+        #expect(draft.groups[0].message(checked: checked) == nil)
+        #expect(draft.groups[0].message(checked: draft.partIDs) == "Set a weight or bodyweight")
+
+        // Too long is wrong right away.
+        draft.groups[0].title = String(repeating: "a", count: 25)
+        #expect(draft.groups[0].message(checked: []) == "Use 24 characters or fewer for the title")
     }
 
     // MARK: - Removing

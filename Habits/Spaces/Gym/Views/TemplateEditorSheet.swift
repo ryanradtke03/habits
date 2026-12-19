@@ -15,9 +15,16 @@ struct TemplateEditorSheet: View {
     @State private var swipedExercise: TemplateDraft.Exercise.ID?
     @State private var reorder = TemplateReorderController()
     @State private var scrollPosition = ScrollPosition()
+    /// The groups and exercises there when Save last found something to fix. Nil before that.
+    @State private var checked: Set<UUID>?
+    @State private var failedChecks = 0
+    /// The sheet is closing: the title now exists, but that isn't an error.
+    @State private var isSaved = false
+    @State private var saveFailed = false
     @FocusState private var focus: Field?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dismiss) private var dismiss
 
     private enum Field: Hashable {
         case title
@@ -29,21 +36,27 @@ struct TemplateEditorSheet: View {
             ScrollView {
                 VStack(spacing: Spacing.section) {
                     GroupedSection("Title", error: titleError) {
-                        TextFieldRow("Template title", prompt: "CHEST and TRI", text: $draft.title)
-                            .focused($focus, equals: .title)
-                            // Titles like "TRI" are not typos.
-                            .autocorrectionDisabled()
-                            .submitLabel(.done)
-                            .accessibilityIdentifier("template-title")
+                        TextFieldRow(
+                            "Template title", prompt: "CHEST and TRI", text: $draft.title,
+                            focus: $focus, equals: .title
+                        )
+                        // Titles like "TRI" are not typos.
+                        .autocorrectionDisabled()
+                        .submitLabel(.done)
+                        .accessibilityIdentifier("template-title")
+                        .needsFixing(titleError != nil)
                     }
                     if draft.groups.isEmpty {
-                        EmptyState(
-                            "No groups yet",
-                            systemImage: "square.stack.3d.up",
-                            message: "Groups hold your exercises, like CHEST or TRI.",
-                            actionTitle: "Add Group",
-                            action: addGroup
-                        )
+                        VStack(spacing: 0) {
+                            EmptyState(
+                                "No groups yet",
+                                systemImage: "square.stack.3d.up",
+                                message: "Groups hold your exercises, like CHEST or TRI.",
+                                actionTitle: "Add Group",
+                                action: addGroup
+                            )
+                            if checked != nil { ErrorNote(TemplateDraft.noGroupsMessage) }
+                        }
                     } else {
                         ForEach(Array(draft.groups.enumerated()), id: \.element.id) { index, group in
                             section(for: binding(for: group), number: index + 1)
@@ -75,11 +88,14 @@ struct TemplateEditorSheet: View {
             .dsHaptic(.setLogged, trigger: reorder.target(in: draft)?.target)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    // Comes with 5.9.
-                    Button("Save") {}
-                        .disabled(true)
+                    Button("Save", action: save)
                 }
             }
+            .dsHaptic(.warning, trigger: failedChecks)
+        }
+        .alert("Couldn't save the template", isPresented: $saveFailed) {
+        } message: {
+            Text("Nothing was lost. Try again.")
         }
         .onAppear { focus = .title }
         .sheet(item: $pickingFor) { group in
@@ -208,6 +224,7 @@ struct TemplateEditorSheet: View {
                 .reorderDrag(.exercise(exercise.id), with: reorder) { drop(.exercise(exercise.id)) }
             }
         }
+        .needsFixing(checked?.contains(exercise.id) == true && !exercise.goal.isComplete)
         .swipeToRemove(exercise.definition.listName, id: exercise.id, openRow: $swipedExercise) { remove(exercise) }
         .opacity(reorder.dragged == .exercise(exercise.id) ? Color.ds.disabledOpacity : 1)
         .reorderFrame(.exercise(exercise.id), in: reorder)
@@ -215,8 +232,9 @@ struct TemplateEditorSheet: View {
 
     private func section(for group: Binding<TemplateDraft.Group>, number: Int) -> some View {
         let id = group.wrappedValue.id
-        // A title still missing isn't called wrong before the user gets to it.
-        let problem = group.wrappedValue.problems.first { $0 != .missingTitle }
+        // What is still missing isn't called wrong before Save is tapped.
+        let checked = checked ?? []
+        let problems = group.wrappedValue.problems.filter { checked.contains(id) || !$0.isMissing }
 
         return VStack(alignment: .leading, spacing: Spacing.sm) {
             TemplateGroupHeader(
@@ -230,16 +248,21 @@ struct TemplateEditorSheet: View {
                 onDrop: { drop(.group(id)) },
                 onRemove: { remove(group.wrappedValue) }
             )
-            GroupedSection(error: problem?.message) {
-                TextFieldRow("Group \(number) title", prompt: "CHEST", text: group.title)
-                    .focused($focus, equals: .groupTitle(id))
-                    .autocorrectionDisabled()
-                    .submitLabel(.done)
-                    .accessibilityIdentifier("group-\(number)-title")
+            GroupedSection(error: group.wrappedValue.message(checked: checked)) {
+                TextFieldRow(
+                    "Group \(number) title", prompt: "CHEST", text: group.title,
+                    focus: $focus, equals: .groupTitle(id)
+                )
+                .autocorrectionDisabled()
+                .submitLabel(.done)
+                .accessibilityIdentifier("group-\(number)-title")
+                .needsFixing(problems.contains(.missingTitle) || problems.contains(.titleTooLong))
                 TextFieldRow("Group \(number) note", prompt: "Add a note", text: group.note, axis: .vertical)
                     .accessibilityIdentifier("group-\(number)-note")
+                    .needsFixing(problems.contains(.noteTooLong))
                 ForEach(group.wrappedValue.exercises) { row(for: $0) }
                 ListRow("Add Exercise", icon: "plus", action: { pickExercise(for: group.wrappedValue) })
+                    .needsFixing(problems.contains(.noExercises))
                     .reorderFrame(.addExercise(id), in: reorder)
             }
         }
@@ -251,12 +274,66 @@ struct TemplateEditorSheet: View {
             focus = .groupTitle(id)
         }
     }
+}
 
-    /// What to fix in the typed title. An empty one isn't called wrong before the user gets to it.
+// MARK: - Saving
+
+extension TemplateEditorSheet {
+    private var existingTitles: [String] {
+        ((try? store.templates()) ?? []).map(\.title)
+    }
+
+    /// What to fix in the title. An empty one isn't called wrong before Save is tapped.
     private var titleError: String? {
-        guard !draft.trimmedTitle.isEmpty else { return nil }
-        let titles = ((try? store.templates()) ?? []).map(\.title)
-        return draft.titleProblem(existingTitles: titles)?.message
+        if isSaved || (draft.trimmedTitle.isEmpty && checked == nil) { return nil }
+        return draft.titleProblem(existingTitles: existingTitles)?.message
+    }
+
+    /// Saves and closes, or shows everything that needs fixing and goes to the first of it.
+    private func save() {
+        // A second tap while the sheet is closing must not save again.
+        guard !isSaved else { return }
+        if let part = draft.firstPartToFix(existingTitles: existingTitles) {
+            checked = draft.partIDs
+            failedChecks += 1
+            show(part)
+            return
+        }
+        isSaved = true
+        do {
+            try store.createTemplate(from: draft)
+            dismiss()
+        } catch {
+            isSaved = false
+            saveFailed = true
+        }
+    }
+
+    private func show(_ part: TemplateDraft.Part) {
+        closeSwipe()
+        switch part {
+        case .title:
+            focus = .title
+        case .groups:
+            focus = nil
+            announce(TemplateDraft.noGroupsMessage)
+        case .group(let id):
+            let problem = draft.groups.first { $0.id == id }?.problems.first
+            if problem == .missingTitle || problem == .titleTooLong {
+                focus = .groupTitle(id)
+            } else {
+                focus = nil
+                scroll(to: .group(id))
+            }
+        case .exercise(let id):
+            focus = nil
+            scroll(to: .exercise(id))
+        }
+    }
+
+    private func scroll(to part: TemplateReorderController.Part) {
+        guard let y = reorder.scrollPosition(showing: part) else { return }
+        withMotion(.standard, reduceMotion: reduceMotion) { scrollPosition.scrollTo(y: y) }
     }
 }
 

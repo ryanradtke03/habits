@@ -63,6 +63,7 @@
             ("bg", Color.ds.bg), ("surface", Color.ds.surface), ("text", Color.ds.text),
             ("textSecondary", Color.ds.textSecondary), ("separator", Color.ds.separator),
             ("fill", Color.ds.fill), ("fillStrong", Color.ds.fillStrong), ("destructive", Color.ds.destructive),
+            ("destructiveFill", Color.ds.destructiveFill),
         ]
         private let spaceColors: [(String, SpaceColor)] = [
             ("primary", Color.ds.primary), ("accent", Color.ds.accent),
@@ -295,6 +296,7 @@
         var body: some View {
             GroupedSection("TextFieldRow", error: text.isEmpty ? nil : "An error replaces the footer") {
                 TextFieldRow("Example title", prompt: "CHEST and TRI", text: $text)
+                    .needsFixing(!text.isEmpty)
             }
         }
     }

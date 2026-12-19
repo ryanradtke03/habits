@@ -6,6 +6,8 @@ import SwiftData
 enum GymStoreError: Error, Equatable {
     /// A workout is already in progress. Resume or finish it before starting another.
     case workoutInProgress
+    /// The template is missing something, or its name is taken.
+    case incompleteTemplate
 }
 
 /// The one place Gym screens read and write data, so views stay thin.
@@ -72,17 +74,11 @@ final class GymStore {
         return try context.fetchCount(FetchDescriptor<Session>())
     }
 
-    /// Templates, most recently used first; never-used templates last, by title.
+    /// Templates, most recently used first. One never used counts from when it was made, so a new
+    /// one is at the top. Ties are in title order.
     func templates() throws -> [WorkoutTemplate] {
         let all = try fetch(FetchDescriptor<WorkoutTemplate>(sortBy: [SortDescriptor(\.title)]))
-        return all.sorted { lhs, rhs in
-            switch (lhs.lastUsedAt, rhs.lastUsedAt) {
-            case (let left?, let right?): return left > right
-            case (.some, .none): return true
-            case (.none, .some): return false
-            case (.none, .none): return false  // keep title order from the fetch
-            }
-        }
+        return all.sorted { ($0.lastUsedAt ?? $0.createdAt) > ($1.lastUsedAt ?? $1.createdAt) }
     }
 
     /// Every exercise in the library, most recently used in a workout first; never-used ones last.
@@ -120,6 +116,39 @@ final class GymStore {
         context.insert(exercise)
         try saveOrRollBack()
         return exercise
+    }
+
+    /// Saves a finished draft as a new template, with its groups and exercises in order.
+    ///
+    /// Throws `GymStoreError.incompleteTemplate` if something in it still needs fixing. If saving
+    /// fails, nothing is added and the error is thrown.
+    @discardableResult
+    func createTemplate(from draft: TemplateDraft, at date: Date = .now) throws -> WorkoutTemplate {
+        guard draft.firstPartToFix(existingTitles: try templates().map(\.title)) == nil else {
+            throw GymStoreError.incompleteTemplate
+        }
+
+        let template = WorkoutTemplate(title: draft.trimmedTitle, createdAt: date)
+        context.insert(template)
+        for (groupOrder, draftGroup) in draft.groups.enumerated() {
+            let group = TemplateGroup(title: draftGroup.trimmedTitle, note: draftGroup.trimmedNote, order: groupOrder)
+            template.groups.append(group)
+            for (order, exercise) in draftGroup.exercises.enumerated() {
+                let goal = exercise.goal
+                group.exercises.append(
+                    TemplateExercise(
+                        exerciseDef: exercise.definition,
+                        goalSets: goal.sets,
+                        goalReps: goal.reps,
+                        goalWeight: goal.isBodyweight ? nil : goal.weight,
+                        isBodyweight: goal.isBodyweight,
+                        order: order
+                    )
+                )
+            }
+        }
+        try saveOrRollBack()
+        return template
     }
 
     /// Starts a session that copies every group, exercise and goal from the template, in order.

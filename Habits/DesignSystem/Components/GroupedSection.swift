@@ -52,24 +52,18 @@ struct GroupedSection<Content: View, Accessory: View>: View {
             .clipShape(.rect(cornerRadius: Radius.section))
 
             if let error {
-                note(Text("\(Image(systemName: "exclamationmark.circle.fill")) \(error)"))
-                    .foregroundStyle(Color.ds.destructive)
-                    .accessibilityLabel(error)
+                ErrorNote(error)
             } else if let footer {
-                note(Text(footer))
+                Text(footer)
+                    .font(Font.ds.footnote.weight(.regular))
                     .foregroundStyle(Color.ds.textSecondary)
+                    .padding(.horizontal, Spacing.xl)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .onChange(of: error) {
             if let error { AccessibilityNotification.Announcement(error).post() }
         }
-    }
-
-    private func note(_ text: Text) -> some View {
-        text
-            .font(Font.ds.footnote.weight(.regular))
-            .padding(.horizontal, Spacing.xl)
-            .fixedSize(horizontal: false, vertical: true)
     }
 
     private func separator(leading: CGFloat) -> some View {

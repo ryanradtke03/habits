@@ -75,6 +75,14 @@ final class TemplateReorderController {
         return speed == 0 || next == current ? nil : next
     }
 
+    /// Where to scroll so that `part` can be seen, or nil if it already can.
+    func scrollPosition(showing part: Part) -> CGFloat? {
+        guard let frame = frames[part] else { return nil }
+        let top = viewport.minY - content.minY
+        if frame.minY >= top && frame.maxY <= top + viewport.height { return nil }
+        return min(max(frame.minY - Spacing.lg, 0), max(content.height - viewport.height, 0))
+    }
+
     private func layout(of draft: TemplateDraft) -> TemplateReorderLayout {
         TemplateReorderLayout(
             groups: draft.groups.compactMap { group in

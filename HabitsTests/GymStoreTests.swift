@@ -148,11 +148,69 @@ struct GymStoreTests {
     @Test func templatesSortByMostRecentlyUsed() throws {
         let old = WorkoutTemplate(title: "A", lastUsedAt: Date(timeIntervalSince1970: 1))
         let recent = WorkoutTemplate(title: "B", lastUsedAt: Date(timeIntervalSince1970: 2))
-        let never = WorkoutTemplate(title: "C")
-        [never, old, recent].forEach(context.insert)
+        // Never used, so they count from when they were made.
+        let new = WorkoutTemplate(title: "C", createdAt: Date(timeIntervalSince1970: 3))
+        let forgotten = WorkoutTemplate(title: "D", createdAt: Date(timeIntervalSince1970: 0))
+        [forgotten, new, old, recent].forEach(context.insert)
         try context.save()
 
-        #expect(try store.templates().map(\.title) == ["B", "A", "C"])
+        #expect(try store.templates().map(\.title) == ["C", "B", "A", "D"])
+    }
+
+    // MARK: - Creating a template
+
+    /// PUSH: CHEST (Bench at 135 lb, Dips at BW), then TRI (Bench again at 95 lb).
+    private func makeDraft() throws -> TemplateDraft {
+        let bench = try store.findOrCreateExercise(movement: "Bench Press", variant: nil)
+        let dips = try store.findOrCreateExercise(movement: "Dips", variant: nil)
+        var draft = TemplateDraft(title: " PUSH ")
+        let chest = draft.addGroup()
+        draft.addExercise(bench, to: chest)
+        draft.addExercise(dips, to: chest)
+        let tri = draft.addGroup()
+        draft.addExercise(bench, to: tri)
+        draft.groups[0].title = " CHEST"
+        draft.groups[0].note = "Superset \n"
+        draft.groups[0].exercises[0].goal = .init(sets: 4, reps: 8, weight: 135)
+        draft.groups[0].exercises[1].goal = .init(sets: 3, reps: 12, weight: 45, isBodyweight: true)
+        draft.groups[1].title = "TRI"
+        draft.groups[1].exercises[0].goal = .init(weight: 95)
+        return draft
+    }
+
+    @Test func createsATemplateWithEverythingInOrder() throws {
+        let used = WorkoutTemplate(title: "LEGS", lastUsedAt: .now.addingTimeInterval(-60))
+        context.insert(used)
+        try context.save()
+
+        try store.createTemplate(from: makeDraft())
+
+        // A second context sees only what was really saved.
+        let saved = try ModelContext(context.container).fetch(FetchDescriptor<WorkoutTemplate>())
+        let template = try #require(saved.first { $0.title == "PUSH" })
+        #expect(template.orderedGroups.map(\.title) == ["CHEST", "TRI"])
+        #expect(template.orderedGroups.map(\.note) == ["Superset", ""])
+        let chest = template.orderedGroups[0].orderedExercises
+        #expect(chest.map { $0.exerciseDef?.movement } == ["Bench Press", "Dips"])
+        #expect(chest.map(\.goalSets) == [4, 3])
+        #expect(chest.map(\.goalReps) == [8, 12])
+        #expect(chest.map(\.goalWeight) == [135, nil])
+        #expect(chest.map(\.isBodyweight) == [false, true])
+        #expect(template.orderedGroups[1].orderedExercises.map(\.goalWeight) == [95])
+
+        #expect(try store.templates().map(\.title) == ["PUSH", "LEGS"])
+        #expect(try store.exercises().count == 2)
+    }
+
+    @Test func refusesAnIncompleteOrDuplicateTemplate() throws {
+        var draft = try makeDraft()
+        draft.groups[1].exercises[0].goal.weight = nil
+        #expect(throws: GymStoreError.incompleteTemplate) { try store.createTemplate(from: draft) }
+        #expect(try store.templates().isEmpty)
+
+        try store.createTemplate(from: makeDraft())
+        #expect(throws: GymStoreError.incompleteTemplate) { try store.createTemplate(from: makeDraft()) }
+        #expect(try store.templates().count == 1)
     }
 
     @Test func exercisesAreMostRecentlyUsedFirstThenByName() throws {

@@ -77,11 +77,43 @@ struct TemplateDraft: Equatable {
 }
 
 extension TemplateDraft {
+    /// A part of the template that needs fixing before it can be saved.
+    enum Part: Equatable {
+        case title
+        case group(Group.ID)
+        case exercise(Exercise.ID)
+        /// There are no groups.
+        case groups
+    }
+
+    static let noGroupsMessage = "Add at least one group"
+    static let missingGoalMessage = "Set a weight or bodyweight"
+
+    /// The topmost part that needs fixing, or nil if the template can be saved.
+    func firstPartToFix(existingTitles: [String]) -> Part? {
+        if titleProblem(existingTitles: existingTitles) != nil { return .title }
+        if groups.isEmpty { return .groups }
+        for group in groups {
+            if !group.problems.isEmpty { return .group(group.id) }
+            if let exercise = group.exercises.first(where: { !$0.goal.isComplete }) { return .exercise(exercise.id) }
+        }
+        return nil
+    }
+
+    /// The groups and exercises in it now.
+    var partIDs: Set<UUID> {
+        Set(groups.flatMap { [$0.id] + $0.exercises.map(\.id) })
+    }
+
     /// Why a group can't be saved.
     enum GroupProblem: Equatable {
         case missingTitle
         case titleTooLong
         case noteTooLong
+        case noExercises
+
+        /// Something left out, rather than something typed wrong.
+        var isMissing: Bool { self == .missingTitle || self == .noExercises }
 
         /// One line for the user.
         var message: String {
@@ -89,6 +121,7 @@ extension TemplateDraft {
             case .missingTitle: "Give the group a title"
             case .titleTooLong: "Use \(Group.maxTitleLength) characters or fewer for the title"
             case .noteTooLong: "Use \(Group.maxNoteLength) characters or fewer for the note"
+            case .noExercises: "Add at least one exercise"
             }
         }
     }
@@ -140,12 +173,23 @@ extension TemplateDraft {
         var trimmedTitle: String { title.trimmed }
         var trimmedNote: String { note.trimmed }
 
-        /// Everything wrong with the title and note, the first to fix first.
+        /// What to tell the user about this group, or nil if all is well. What is still missing is
+        /// only named for the groups and exercises in `checked`: those there when Save was tapped.
+        func message(checked: Set<UUID>) -> String? {
+            let isChecked = checked.contains(id)
+            if let problem = problems.first(where: { isChecked || !$0.isMissing }) { return problem.message }
+            let lacksGoal = exercises.contains { checked.contains($0.id) && !$0.goal.isComplete }
+            return lacksGoal ? TemplateDraft.missingGoalMessage : nil
+        }
+
+        /// Everything wrong with the group itself, the first to fix first. Its exercises' goals are
+        /// separate: see `Goal.isComplete`.
         var problems: [GroupProblem] {
             var problems: [GroupProblem] = []
             if trimmedTitle.isEmpty { problems.append(.missingTitle) }
             if trimmedTitle.count > Self.maxTitleLength { problems.append(.titleTooLong) }
             if trimmedNote.count > Self.maxNoteLength { problems.append(.noteTooLong) }
+            if exercises.isEmpty { problems.append(.noExercises) }
             return problems
         }
     }

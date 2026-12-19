@@ -602,7 +602,7 @@ final class HabitsUITests: XCTestCase {
         XCTAssertTrue(app.textFields["template-title"].exists)
         XCTAssertTrue(element(app, labelContaining: "No groups yet").exists)
         XCTAssertTrue(editor.buttons["Cancel"].isEnabled)
-        XCTAssertFalse(editor.buttons["Save"].isEnabled)
+        XCTAssertTrue(editor.buttons["Save"].isEnabled)
     }
 
     @MainActor
@@ -670,7 +670,6 @@ final class HabitsUITests: XCTestCase {
 
         app.typeText(" legs ")
         XCTAssertTrue(duplicate.waitForExistence(timeout: 5))
-        XCTAssertFalse(app.navigationBars["Create template"].buttons["Save"].isEnabled)
 
         app.typeText("day")
         XCTAssertTrue(duplicate.waitForNonExistence(timeout: 5))
@@ -722,7 +721,6 @@ final class HabitsUITests: XCTestCase {
         XCTAssertEqual(secondTitle.value as? String, "TRI")
         XCTAssertLessThanOrEqual(secondTitle.frame.maxY, app.keyboards.firstMatch.frame.minY)
         XCTAssertGreaterThan(secondTitle.frame.minY, firstTitle.frame.maxY)
-        XCTAssertFalse(app.navigationBars["Create template"].buttons["Save"].isEnabled)
     }
 
     @MainActor
@@ -871,6 +869,65 @@ final class HabitsUITests: XCTestCase {
         XCTAssertTrue(weight.waitForNonExistence(timeout: 5))
         goal.buttons["Done"].tap()
         XCTAssertTrue(app.buttons["Dips, 10 × 8 @ BW"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testSavingATemplateAsksForWhatIsMissing() throws {
+        let app = launchGym(seeded: true)
+        app.buttons["gym-tab-library"].tap()
+        app.buttons["Create template"].tap()
+        assertTemplateEditorIsReady(app)
+        let editor = app.navigationBars["Create template"]
+        let save = editor.buttons["Save"]
+        func reason(_ text: String) -> XCUIElement { app.staticTexts[text] }
+        func hasFocus(_ field: XCUIElement) -> Bool {
+            waitUntil { field.value(forKey: "hasKeyboardFocus") as? Bool == true }
+        }
+
+        // Nothing is called missing until Save is tapped. Then the cursor is in the title.
+        XCTAssertFalse(reason("Give the template a title").exists)
+        app.keyboards.buttons["done"].tap()
+        save.tap()
+        XCTAssertTrue(reason("Give the template a title").waitForExistence(timeout: 5))
+        XCTAssertTrue(reason("Add at least one group").exists)
+        XCTAssertTrue(hasFocus(app.textFields["template-title"]))
+        app.typeText("ARMS")
+        XCTAssertTrue(reason("Give the template a title").waitForNonExistence(timeout: 5))
+
+        // A new group isn't called wrong before the next Save.
+        app.buttons["Add Group"].tap()
+        let groupTitle = app.textFields["group-1-title"]
+        XCTAssertTrue(hasFocus(groupTitle))
+        XCTAssertFalse(reason("Give the group a title").exists)
+        save.tap()
+        XCTAssertTrue(reason("Give the group a title").waitForExistence(timeout: 5))
+        XCTAssertTrue(hasFocus(groupTitle))
+        app.typeText("TRI")
+        XCTAssertTrue(reason("Add at least one exercise").waitForExistence(timeout: 5))
+
+        app.buttons["Add Exercise"].tap()
+        XCTAssertTrue(app.buttons["Dips"].waitForExistence(timeout: 5))
+        app.buttons["Dips"].tap()
+        let dips = app.buttons["Dips, 3 × 10, no weight yet"]
+        XCTAssertTrue(dips.waitForExistence(timeout: 5))
+        save.tap()
+        XCTAssertTrue(reason("Set a weight or bodyweight").waitForExistence(timeout: 5))
+        dips.tap()
+        let goal = app.navigationBars["Goal"]
+        XCTAssertTrue(goal.waitForExistence(timeout: 5))
+        app.switches["Bodyweight (BW)"].switches.firstMatch.tap()
+        goal.buttons["Done"].tap()
+        XCTAssertTrue(goal.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(reason("Set a weight or bodyweight").exists)
+
+        // Complete: it closes, and the template is first in the Library.
+        save.tap()
+        XCTAssertTrue(editor.waitForNonExistence(timeout: 5))
+        let arms = element(app, labelContaining: "ARMS")
+        XCTAssertTrue(arms.waitForExistence(timeout: 5))
+        for other in ["CHEST and TRI", "LEGS"] {
+            XCTAssertLessThan(arms.frame.minY, element(app, labelContaining: other).frame.minY)
+        }
     }
 
     @MainActor

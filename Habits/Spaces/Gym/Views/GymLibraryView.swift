@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The Library tab: workout templates, most recently used first.
+/// The Library tab: workout templates, most recently used or made first.
 struct GymLibraryView: View {
     /// Shows only the templates this finds, if there is a search.
     var search: GymSearch?
