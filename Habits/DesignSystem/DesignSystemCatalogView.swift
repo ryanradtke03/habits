@@ -312,11 +312,15 @@
     private struct CatalogStepper: View {
         @State private var reps = 8
         @State private var weight = 62.5
+        @State private var typedWeight: Double?
 
         var body: some View {
             GroupedSection("ValueStepper") {
                 ListRow("Reps") { ValueStepper("Reps", value: $reps) }
                 ListRow("Weight") { ValueStepper("Weight", value: $weight) }
+                ListRow("Typed") {
+                    NumberEntryStepper("Typed weight", value: $typedWeight, step: 2.5, range: 0...1000)
+                }
             }
         }
     }

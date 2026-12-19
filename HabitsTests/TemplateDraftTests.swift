@@ -71,6 +71,42 @@ struct TemplateDraftTests {
         #expect(Set(draft.groups[1].exercises.map(\.id)).count == 3)
     }
 
+    // MARK: - Goals
+
+    @Test func aNewExerciseAimsForThreeSetsOfTenWithoutAWeight() {
+        var draft = TemplateDraft()
+        let group = draft.addGroup()
+        draft.addExercise(ExerciseDef(movement: "Squat"), to: group)
+
+        let goal = draft.groups[0].exercises[0].goal
+        #expect(goal == TemplateDraft.Goal(sets: 3, reps: 10, weight: nil, isBodyweight: false))
+        #expect(goal.text == "3 × 10, no weight yet")
+        #expect(!goal.isComplete)
+    }
+
+    @Test func aGoalNeedsAWeightOrBodyweight() {
+        #expect(TemplateDraft.Goal(sets: 5, reps: 5, weight: 62.5).isComplete)
+        #expect(TemplateDraft.Goal(sets: 5, reps: 5, weight: 62.5).text == "5 × 5 @ 62.5 lb")
+        #expect(TemplateDraft.Goal(isBodyweight: true).isComplete)
+        #expect(TemplateDraft.Goal(weight: 45, isBodyweight: true).text == "3 × 10 @ BW")
+    }
+
+    @Test func settingAGoalChangesOnlyThatExercise() {
+        let squat = ExerciseDef(movement: "Squat")
+        var draft = TemplateDraft()
+        let first = draft.addGroup()
+        let second = draft.addGroup()
+        draft.addExercise(squat, to: first)
+        draft.addExercise(squat, to: second)
+        draft.addExercise(squat, to: second)
+
+        let goal = TemplateDraft.Goal(sets: 5, reps: 5, weight: 225)
+        draft.setGoal(goal, for: draft.groups[1].exercises[0].id)
+
+        #expect(draft.groups[0].exercises.map(\.goal) == [TemplateDraft.Goal()])
+        #expect(draft.groups[1].exercises.map(\.goal) == [goal, TemplateDraft.Goal()])
+    }
+
     // MARK: - Title rules
 
     @Test func theTitleIsTrimmedButOtherwiseKeptAsTyped() {

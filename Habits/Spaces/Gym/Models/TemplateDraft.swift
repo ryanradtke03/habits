@@ -29,6 +29,13 @@ struct TemplateDraft: Equatable {
         groups[index].exercises.append(Exercise(definition: definition))
     }
 
+    mutating func setGoal(_ goal: Goal, for exerciseID: Exercise.ID) {
+        for group in groups.indices {
+            guard let index = groups[group].exercises.firstIndex(where: { $0.id == exerciseID }) else { continue }
+            groups[group].exercises[index].goal = goal
+        }
+    }
+
     static let maxTitleLength = 40
 
     /// Why a title can't be saved.
@@ -81,6 +88,31 @@ extension TemplateDraft {
     struct Exercise: Identifiable, Equatable {
         let id = UUID()
         let definition: ExerciseDef
+        var goal = Goal()
+    }
+
+    /// What to aim for: sets × reps @ weight, or bodyweight.
+    struct Goal: Equatable {
+        static let setsRange = 1...10
+        static let repsRange = 1...100
+        static let weightRange = 0.0...1000.0
+        static let weightStep = 2.5
+
+        var sets = 3
+        var reps = 10
+        /// In pounds. Nil until it is set. Kept when switching to bodyweight, in case the user
+        /// switches back.
+        var weight: Double?
+        var isBodyweight = false
+
+        /// Sets and reps always have a value, so only the weight can be missing.
+        var isComplete: Bool { isBodyweight || weight != nil }
+
+        /// "3 × 10 @ 135 lb", "3 × 10 @ BW", or "3 × 10, no weight yet".
+        var text: String {
+            let load = isBodyweight ? WeightText.bodyweight : weight.map { WeightText.pounds($0) }
+            return "\(sets) × \(reps)" + (load.map { " @ \($0)" } ?? ", no weight yet")
+        }
     }
 
     /// A block of exercises, such as CHEST.

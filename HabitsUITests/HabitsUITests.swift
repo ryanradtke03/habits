@@ -804,7 +804,54 @@ final class HabitsUITests: XCTestCase {
         addExercise.tap()
         XCTAssertTrue(picker.waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Curl – Hammer"].waitForExistence(timeout: 5))
-        XCTAssertEqual(app.buttons.matching(labelContaining: "Hammer").count, 1)
+        XCTAssertEqual(app.buttons.matching(identifier: "Curl – Hammer").count, 1)
+    }
+
+    @MainActor
+    func testSettingAGoal() throws {
+        let app = launchGym(seeded: true)
+        app.buttons["gym-tab-library"].tap()
+        app.buttons["Create template"].tap()
+        assertTemplateEditorIsReady(app)
+        app.buttons["Add Group"].tap()
+        app.buttons["Add Exercise"].tap()
+        XCTAssertTrue(app.buttons["Dips"].waitForExistence(timeout: 5))
+        app.buttons["Dips"].tap()
+        let row = app.buttons["Dips, 3 × 10, no weight yet"]
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+
+        // Steppers and the number pad. Typing replaces the old number, and rounds to a step.
+        row.tap()
+        let goal = app.navigationBars["Goal"]
+        XCTAssertTrue(goal.waitForExistence(timeout: 5))
+        let weight = app.textFields["Weight in pounds"]
+        XCTAssertFalse(app.buttons["Decrease weight in pounds"].isEnabled)
+        app.buttons["Increase weight in pounds"].tap()
+        XCTAssertEqual(weight.value as? String, "2.5")
+        app.buttons["Increase sets"].tap()
+        app.textFields["Reps"].tap()
+        app.typeText("8")
+        weight.tap()
+        app.typeText("46")
+        goal.buttons["Done"].tap()
+        XCTAssertTrue(goal.waitForNonExistence(timeout: 5))
+        let set = app.buttons["Dips, 4 × 8 @ 45 lb"]
+        XCTAssertTrue(set.waitForExistence(timeout: 5))
+
+        // Numbers stay within their limits.
+        set.tap()
+        XCTAssertTrue(goal.waitForExistence(timeout: 5))
+        app.textFields["Sets"].tap()
+        app.typeText("99")
+        app.textFields["Reps"].tap()
+        XCTAssertEqual(app.textFields["Sets"].value as? String, "10")
+        XCTAssertFalse(app.buttons["Increase sets"].isEnabled)
+
+        // Bodyweight takes the place of the weight.
+        app.switches["Bodyweight (BW)"].switches.firstMatch.tap()
+        XCTAssertTrue(weight.waitForNonExistence(timeout: 5))
+        goal.buttons["Done"].tap()
+        XCTAssertTrue(app.buttons["Dips, 10 × 8 @ BW"].waitForExistence(timeout: 5))
     }
 
     /// Seeds sample data (only into an empty store) and opens the in-progress session by link.

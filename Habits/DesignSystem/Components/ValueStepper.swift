@@ -31,6 +31,13 @@ enum StepperMath {
     static func clamp<Value: Comparable>(_ value: Value, to range: ClosedRange<Value>) -> Value {
         min(max(value, range.lowerBound), range.upperBound)
     }
+
+    /// `value` moved to the nearest step up from the bottom of `range`, and clamped to it. With a
+    /// step of 2.5 from 0, 46 becomes 45.
+    static func snap(_ value: Double, to step: Double, in range: ClosedRange<Double>) -> Double {
+        let steps = ((clamp(value, to: range) - range.lowerBound) / step).rounded()
+        return clamp(range.lowerBound + steps * step, to: range)
+    }
 }
 
 /// A − value + stepper for reps and weight in set rows.

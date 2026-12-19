@@ -36,6 +36,15 @@ struct ValueStepperTests {
         #expect(StepperMath.decrement(5000.0, by: 2.5, in: 0...2000) == 2000)
     }
 
+    @Test func typedNumbersMoveToTheNearestStep() {
+        #expect(StepperMath.snap(46, to: 2.5, in: 0...1000) == 45)
+        #expect(StepperMath.snap(46.5, to: 2.5, in: 0...1000) == 47.5)
+        #expect(StepperMath.snap(185, to: 2.5, in: 0...1000) == 185)
+        #expect(StepperMath.snap(4000, to: 2.5, in: 0...1000) == 1000)
+        #expect(StepperMath.snap(0, to: 1, in: 1...10) == 1)
+        #expect(StepperMath.snap(12, to: 1, in: 1...10) == 10)
+    }
+
     @Test func canStepStateAtTheLimits() {
         #expect(!StepperMath.canDecrement(0, in: 0...999))
         #expect(StepperMath.canIncrement(0, in: 0...999))

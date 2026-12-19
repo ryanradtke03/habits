@@ -78,7 +78,8 @@ DesignSystem/
 │   ├── NoteField.swift          growing text field for notes
 │   ├── TextFieldRow.swift       text field as a section row, one line or growing
 │   ├── SheetScaffold.swift      every sheet's title, Cancel and discard-changes prompt
-│   └── ValueStepper.swift       − value + for reps and weight
+│   ├── ValueStepper.swift       − value + for reps and weight
+│   └── NumberEntryStepper.swift − value + where the number can also be typed
 └── DesignSystemCatalogView.swift   every token and component on one screen (Debug menu)
 ```
 

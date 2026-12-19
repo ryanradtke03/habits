@@ -9,6 +9,8 @@ struct TemplateEditorSheet: View {
     @State private var newGroup: TemplateDraft.Group.ID?
     /// The group the exercise picker is open for.
     @State private var pickingFor: TemplateDraft.Group?
+    /// The exercise the goal editor is open for.
+    @State private var settingGoalFor: TemplateDraft.Exercise?
     @FocusState private var focus: Field?
 
     private enum Field: Hashable {
@@ -48,7 +50,7 @@ struct TemplateEditorSheet: View {
             .scrollDismissesKeyboard(.interactively)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    // A template needs exercises with goals, which can't be set yet (5.5, 5.9).
+                    // Comes with 5.9.
                     Button("Save") {}
                         .disabled(true)
                 }
@@ -57,6 +59,12 @@ struct TemplateEditorSheet: View {
         .onAppear { focus = .title }
         .sheet(item: $pickingFor) { group in
             ExercisePickerSheet { add($0, to: group.id) }
+        }
+        .sheet(item: $settingGoalFor) { exercise in
+            GoalEditorSheet(exerciseName: exercise.definition.listName, goal: exercise.goal) { goal in
+                draft.setGoal(goal, for: exercise.id)
+                settingGoalFor = nil
+            }
         }
     }
 
@@ -91,7 +99,10 @@ struct TemplateEditorSheet: View {
             TextFieldRow("Group \(number) note", prompt: "Add a note", text: group.note, axis: .vertical)
                 .accessibilityIdentifier("group-\(number)-note")
             ForEach(group.wrappedValue.exercises) { exercise in
-                ListRow(exercise.definition.listName)
+                ListRow(exercise.definition.listName, subtitle: exercise.goal.text, showsChevron: true) {
+                    focus = nil
+                    settingGoalFor = exercise
+                }
             }
             ListRow("Add Exercise", icon: "plus", action: { pickExercise(for: group.wrappedValue) })
         }
