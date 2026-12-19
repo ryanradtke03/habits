@@ -80,6 +80,7 @@ final class HabitsUITests: XCTestCase {
     private func launchGym(seeded: Bool, extraArguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments += ["-debug.inMemoryStore", "YES", "-debug.seedSampleData", seeded ? "YES" : "NO"]
+        app.launchArguments += ["-debug.disableAnimations", "YES"]
         app.launchArguments += extraArguments
         app.launch()
         app.buttons["space-gym"].tap()
@@ -652,6 +653,8 @@ final class HabitsUITests: XCTestCase {
 
         // Taking the group out again leaves nothing to lose.
         app.buttons["Remove group 1"].tap()
+        // The question can take this tap while it is still closing.
+        if !app.textFields["group-1-title"].waitForNonExistence(timeout: 2) { app.buttons["Remove group 1"].tap() }
         XCTAssertTrue(app.textFields["group-1-title"].waitForNonExistence(timeout: 5))
         editor.buttons["Cancel"].tap()
         XCTAssertTrue(editor.waitForNonExistence(timeout: 5))

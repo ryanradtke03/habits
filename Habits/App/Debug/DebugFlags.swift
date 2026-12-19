@@ -26,5 +26,11 @@
         static var inMemoryStore: Bool {
             UserDefaults.standard.bool(forKey: "debug.inMemoryStore")
         }
+
+        /// Turn UIKit's animations off. For UI tests, set with `-debug.disableAnimations YES`: they
+        /// wait for animations to end, and sometimes miss the end of the keyboard's.
+        static var disableAnimations: Bool {
+            UserDefaults.standard.bool(forKey: "debug.disableAnimations")
+        }
     }
 #endif
