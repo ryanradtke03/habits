@@ -632,9 +632,28 @@ final class HabitsUITests: XCTestCase {
         app.typeText("ARMS")
         XCTAssertEqual(app.textFields["template-title"].value as? String, "ARMS")
         editor.buttons["Cancel"].tap()
-        let discard = app.buttons["Discard changes"]
+        let discard = app.buttons["Discard this template"]
         XCTAssertTrue(discard.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Discard this template?"].exists)
         discard.tap()
+        XCTAssertTrue(editor.waitForNonExistence(timeout: 5))
+
+        // A group alone counts as a change, and a swipe down asks too. Tapping away keeps it.
+        create.tap()
+        assertTemplateEditorIsReady(app)
+        app.buttons["Add Group"].tap()
+        XCTAssertTrue(app.textFields["group-1-title"].waitForExistence(timeout: 5))
+        swipeDown(editor, in: app)
+        XCTAssertTrue(discard.waitForExistence(timeout: 5))
+        // Between the question and the keyboard, which would take the tap.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.57)).tap()
+        XCTAssertTrue(discard.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.textFields["group-1-title"].exists)
+
+        // Taking the group out again leaves nothing to lose.
+        app.buttons["Remove group 1"].tap()
+        XCTAssertTrue(app.textFields["group-1-title"].waitForNonExistence(timeout: 5))
+        editor.buttons["Cancel"].tap()
         XCTAssertTrue(editor.waitForNonExistence(timeout: 5))
         app.buttons["gym-tab-history"].tap()
     }

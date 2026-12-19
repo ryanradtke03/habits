@@ -25,7 +25,7 @@ struct TemplateEditorSheet: View {
     }
 
     var body: some View {
-        SheetScaffold("Create template", hasChanges: !draft.isEmpty) {
+        SheetScaffold("Create template", hasChanges: !draft.isEmpty, discarding: "this template") {
             ScrollView {
                 VStack(spacing: Spacing.section) {
                     GroupedSection("Title", error: titleError) {
