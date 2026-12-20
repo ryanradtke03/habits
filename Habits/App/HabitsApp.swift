@@ -25,6 +25,7 @@ struct HabitsApp: App {
         _gymStore = State(initialValue: store)
 
         #if DEBUG
+            if DebugFlags.disableAnimations { UIView.setAnimationsEnabled(false) }
             // Debug only, only when switched on, and only into an empty store.
             if DebugFlags.seedSampleData {
                 do {

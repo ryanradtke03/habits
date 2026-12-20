@@ -28,5 +28,16 @@ extension GymSchemaV1 {
             guard let variant, !variant.isEmpty else { return movement }
             return "\(movement) (\(variant))"
         }
+
+        /// "Bench Press – Incline", for lists to pick from, or just the movement.
+        var listName: String {
+            guard let variant, !variant.isEmpty else { return movement }
+            return "\(movement) – \(variant)"
+        }
+
+        /// When the latest workout with this exercise started, or nil if there is none.
+        var lastUsedAt: Date? {
+            sessionExercises.compactMap { $0.group?.session?.createdAt }.max()
+        }
     }
 }

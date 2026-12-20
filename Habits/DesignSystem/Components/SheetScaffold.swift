@@ -3,18 +3,23 @@ import SwiftUI
 /// The frame every sheet uses: an inline title, Cancel in the top bar, and swipe down to close.
 ///
 /// Pass `hasChanges` when the sheet holds something unsaved. Cancel and swipe down then ask
-/// "Discard changes?" first. Add a save button with `.toolbar` on the content.
+/// "Discard changes?" first, or name what is lost with `discarding`. Add a save button with
+/// `.toolbar` on the content.
 struct SheetScaffold<Content: View>: View {
     let title: String
     let hasChanges: Bool
+    let discarding: String
     let content: Content
 
     @Environment(\.dismiss) private var dismiss
     @State private var confirmingDiscard = false
 
-    init(_ title: String, hasChanges: Bool = false, @ViewBuilder content: () -> Content) {
+    init(
+        _ title: String, hasChanges: Bool = false, discarding: String = "changes", @ViewBuilder content: () -> Content
+    ) {
         self.title = title
         self.hasChanges = hasChanges
+        self.discarding = discarding
         self.content = content()
     }
 
@@ -32,7 +37,7 @@ struct SheetScaffold<Content: View>: View {
                                 dismiss()
                             }
                         }
-                        .discardChangesDialog(isPresented: $confirmingDiscard) { dismiss() }
+                        .discardChangesDialog(discarding, isPresented: $confirmingDiscard) { dismiss() }
                     }
                 }
         }
@@ -43,10 +48,12 @@ struct SheetScaffold<Content: View>: View {
 
 extension View {
     /// Asks "Discard changes?" before `onDiscard` throws unsaved edits away. Attach it to the
-    /// Cancel button, so the question appears next to it.
-    func discardChangesDialog(isPresented: Binding<Bool>, onDiscard: @escaping () -> Void) -> some View {
-        confirmationDialog("Discard changes?", isPresented: isPresented, titleVisibility: .visible) {
-            Button("Discard changes", role: .destructive, action: onDiscard)
+    /// Cancel button, so the question appears next to it. `what` replaces "changes".
+    func discardChangesDialog(
+        _ what: String = "changes", isPresented: Binding<Bool>, onDiscard: @escaping () -> Void
+    ) -> some View {
+        confirmationDialog("Discard \(what)?", isPresented: isPresented, titleVisibility: .visible) {
+            Button("Discard \(what)", role: .destructive, action: onDiscard)
             Button("Keep editing", role: .cancel) {}
         }
         .dsHaptic(.warning, when: isPresented.wrappedValue)

@@ -28,6 +28,8 @@ struct DesignColors: Sendable {
 
     /// Delete buttons. The system red, which adapts to Increase Contrast.
     let destructive = Color.red
+    /// Behind a row that needs fixing.
+    let destructiveFill = Color.red.opacity(0.14)
 
     /// 0.4. Opacity applied to a disabled control.
     let disabledOpacity: Double = 0.4

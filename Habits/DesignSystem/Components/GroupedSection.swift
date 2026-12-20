@@ -3,11 +3,15 @@ import SwiftUI
 /// An iOS Settings style group of rows: optional header, rows on a rounded fill with hairline
 /// separators between them, and optional footer text.
 ///
+/// Pass `error` when something in the section needs fixing: one line that replaces the footer until
+/// it is nil again. VoiceOver reads it out when it appears.
+///
 /// Separators start at each row's text (`ListRow` reports where that is) and are drawn only
 /// between rows, never under the last one.
 struct GroupedSection<Content: View, Accessory: View>: View {
     let header: String?
     let footer: String?
+    let error: String?
     let headerAccessory: Accessory
     let content: Content
 
@@ -16,11 +20,13 @@ struct GroupedSection<Content: View, Accessory: View>: View {
     init(
         _ header: String? = nil,
         footer: String? = nil,
+        error: String? = nil,
         @ViewBuilder headerAccessory: () -> Accessory,
         @ViewBuilder content: () -> Content
     ) {
         self.header = header
         self.footer = footer
+        self.error = error
         self.headerAccessory = headerAccessory()
         self.content = content()
     }
@@ -45,13 +51,18 @@ struct GroupedSection<Content: View, Accessory: View>: View {
             .background(Color.ds.fill)
             .clipShape(.rect(cornerRadius: Radius.section))
 
-            if let footer {
+            if let error {
+                ErrorNote(error)
+            } else if let footer {
                 Text(footer)
                     .font(Font.ds.footnote.weight(.regular))
                     .foregroundStyle(Color.ds.textSecondary)
                     .padding(.horizontal, Spacing.xl)
                     .fixedSize(horizontal: false, vertical: true)
             }
+        }
+        .onChange(of: error) {
+            if let error { AccessibilityNotification.Announcement(error).post() }
         }
     }
 
@@ -65,8 +76,13 @@ struct GroupedSection<Content: View, Accessory: View>: View {
 }
 
 extension GroupedSection where Accessory == EmptyView {
-    init(_ header: String? = nil, footer: String? = nil, @ViewBuilder content: () -> Content) {
-        self.init(header, footer: footer, headerAccessory: { EmptyView() }, content: content)
+    init(
+        _ header: String? = nil,
+        footer: String? = nil,
+        error: String? = nil,
+        @ViewBuilder content: () -> Content
+    ) {
+        self.init(header, footer: footer, error: error, headerAccessory: { EmptyView() }, content: content)
     }
 }
 

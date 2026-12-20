@@ -80,6 +80,7 @@ final class HabitsUITests: XCTestCase {
     private func launchGym(seeded: Bool, extraArguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments += ["-debug.inMemoryStore", "YES", "-debug.seedSampleData", seeded ? "YES" : "NO"]
+        app.launchArguments += ["-debug.disableAnimations", "YES"]
         app.launchArguments += extraArguments
         app.launch()
         app.buttons["space-gym"].tap()
@@ -169,7 +170,7 @@ final class HabitsUITests: XCTestCase {
         XCTAssertTrue(
             app.staticTexts.matching(labelContaining: "No templates yet").firstMatch.waitForExistence(timeout: 5))
         app.buttons["Create template"].tap()
-        XCTAssertTrue(app.navigationBars["Create template"].waitForExistence(timeout: 5))
+        assertTemplateEditorIsReady(app)
     }
 
     @MainActor
@@ -249,7 +250,47 @@ final class HabitsUITests: XCTestCase {
     @MainActor
     func testGoingBackKeepsTheScrollPosition() throws {
         let app = launchGym(seeded: true, extraArguments: ["-debug.sampleSessionCount", "250"])
+        try checkGoingBackKeepsTheScrollPosition(in: app)
+    }
 
+    /// The same when the app opened on Library, as it does if that was the last tab used.
+    @MainActor
+    func testGoingBackKeepsTheScrollPositionAfterOpeningOnLibrary() throws {
+        let app = launchGym(seeded: true, extraArguments: ["-debug.sampleSessionCount", "250"])
+        app.buttons["gym-tab-library"].tap()
+        XCTAssertTrue(app.buttons["gym-tab-library"].isSelected)
+        app.navigationBars["Gym"].buttons.firstMatch.tap()
+        app.buttons["space-gym"].tap()
+        XCTAssertTrue(app.buttons["gym-tab-library"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["gym-tab-library"].isSelected)
+        app.buttons["gym-tab-history"].tap()
+        try checkGoingBackKeepsTheScrollPosition(in: app)
+    }
+
+    @MainActor
+    func testTheLargeTitleShrinksOnTheTabOpenedSecond() throws {
+        // Text this large makes the Library long enough to scroll.
+        let app = launchGym(
+            seeded: true,
+            extraArguments: [
+                "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
+            ])
+        let bar = app.navigationBars["Gym"]
+        for tab in ["library", "history"] {
+            app.buttons["gym-tab-\(tab)"].tap()
+            XCTAssertTrue(app.buttons["gym-tab-\(tab)"].isSelected)
+            let height = bar.frame.height
+            let list = app.descendants(matching: .any)["gym-\(tab)"].firstMatch
+            list.swipeUp()
+            XCTAssertLessThan(bar.frame.height, height, tab)
+            list.swipeDown()
+            list.swipeDown()
+            XCTAssertEqual(bar.frame.height, height, accuracy: 1, tab)
+        }
+    }
+
+    @MainActor
+    private func checkGoingBackKeepsTheScrollPosition(in app: XCUIApplication) throws {
         let history = app.descendants(matching: .any)["gym-history"].firstMatch
         for _ in 0..<3 { history.swipeUp() }
         let rows = app.buttons.matching(labelContaining: "LEGS, ").allElementsBoundByIndex
@@ -417,7 +458,8 @@ final class HabitsUITests: XCTestCase {
 
         XCTAssertFalse(app.buttons["Start a workout"].exists)
         app.buttons["gym-tab-library"].tap()
-        XCTAssertFalse(app.buttons["Create template"].exists)
+        XCTAssertTrue(app.buttons["Create template"].waitForExistence(timeout: 5))
+        XCTAssertFalse(element(app, labelContaining: "No templates yet").exists)
     }
 
     @MainActor
@@ -533,8 +575,8 @@ final class HabitsUITests: XCTestCase {
     func testSearchingTheLibraryFindsTitlesAndExercises() throws {
         let app = launchGym(seeded: true)
         app.buttons["gym-tab-library"].tap()
-        let legs = app.staticTexts["LEGS"]
-        let shoulders = app.staticTexts["SHOULDERS"]
+        let legs = app.buttons["LEGS"]
+        let shoulders = app.buttons["SHOULDERS"]
         XCTAssertTrue(legs.waitForExistence(timeout: 5))
 
         _ = search(app, for: "squat")
@@ -586,8 +628,627 @@ final class HabitsUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["Start from a template"].exists)
 
         create.tap()
-        XCTAssertTrue(app.navigationBars["Create template"].waitForExistence(timeout: 5))
+        assertTemplateEditorIsReady(app)
         XCTAssertFalse(app.navigationBars["New workout"].exists)
+    }
+
+    /// Opens the editor from the picker and saves a template with one bodyweight exercise.
+    @MainActor
+    private func createTemplateFromPicker(_ app: XCUIApplication, title: String) {
+        let create = app.buttons["Create new template"]
+        XCTAssertTrue(create.waitForExistence(timeout: 5))
+        create.tap()
+        assertTemplateEditorIsReady(app)
+        app.typeText(title)
+        app.buttons["Add Group"].tap()
+        XCTAssertTrue(
+            waitUntil { app.textFields["group-1-title"].value(forKey: "hasKeyboardFocus") as? Bool == true })
+        app.typeText("TRI")
+        app.buttons["Add Exercise"].tap()
+        XCTAssertTrue(app.buttons["Dips"].waitForExistence(timeout: 5))
+        app.buttons["Dips"].tap()
+        let dips = app.buttons["Dips, 3 × 10, no weight yet"]
+        XCTAssertTrue(dips.waitForExistence(timeout: 5))
+        dips.tap()
+        let goal = app.navigationBars["Goal"]
+        XCTAssertTrue(goal.waitForExistence(timeout: 5))
+        app.switches["Bodyweight (BW)"].switches.firstMatch.tap()
+        goal.buttons["Done"].tap()
+        XCTAssertTrue(goal.waitForNonExistence(timeout: 5))
+        app.navigationBars["Create template"].buttons["Save"].tap()
+    }
+
+    @MainActor
+    func testSavingATemplateFromThePickerOffersToStartIt() throws {
+        let app = launchGym(seeded: true)
+        app.buttons["New workout"].tap()
+        XCTAssertTrue(app.buttons["Finish workout"].waitForExistence(timeout: 5))
+        app.buttons["Finish workout"].tap()
+        let question = app.alerts["Start this workout now?"]
+
+        // Not now: the Library, with the new template first and no workout started.
+        createTemplateFromPicker(app, title: "ARMS")
+        XCTAssertTrue(question.waitForExistence(timeout: 5))
+        XCTAssertTrue(question.staticTexts["ARMS is saved in your Library."].exists)
+        question.buttons["Not now"].tap()
+        XCTAssertTrue(question.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["gym-tab-library"].isSelected)
+        let arms = element(app, labelContaining: "ARMS")
+        XCTAssertTrue(arms.isHittable)
+        XCTAssertLessThan(arms.frame.minY, element(app, labelContaining: "LEGS").frame.minY)
+
+        // Start: straight into the workout. The picker opening shows that none was in progress.
+        app.buttons["New workout"].tap()
+        createTemplateFromPicker(app, title: "DIPS DAY")
+        XCTAssertTrue(question.waitForExistence(timeout: 5))
+        question.buttons["Start"].tap()
+        let session = app.navigationBars["DIPS DAY"]
+        XCTAssertTrue(session.waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, labelContaining: "0 of 3 sets").exists)
+        session.buttons.firstMatch.tap()
+        XCTAssertTrue(app.buttons["gym-tab-library"].waitForExistence(timeout: 5))
+        app.buttons["gym-tab-history"].tap()
+        XCTAssertTrue(element(app, labelContaining: "In progress, DIPS DAY").waitForExistence(timeout: 5))
+    }
+
+    // MARK: - Template editor
+
+    /// The editor is open on an empty template, with the title ready to type.
+    @MainActor
+    private func assertTemplateEditorIsReady(_ app: XCUIApplication) {
+        let editor = app.navigationBars["Create template"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.textFields["template-title"].exists)
+        XCTAssertTrue(element(app, labelContaining: "No groups yet").exists)
+        XCTAssertTrue(editor.buttons["Cancel"].isEnabled)
+        XCTAssertTrue(editor.buttons["Save"].isEnabled)
+    }
+
+    @MainActor
+    func testCreateTemplateInTheLibraryOpensTheEditor() throws {
+        let app = launchGym(seeded: true)
+        app.buttons["gym-tab-library"].tap()
+        let create = app.buttons["Create template"]
+        XCTAssertTrue(create.waitForExistence(timeout: 5))
+        create.tap()
+        assertTemplateEditorIsReady(app)
+
+        // The whole row opens the keyboard, not only the text in its middle.
+        app.keyboards.buttons["done"].tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+        app.textFields["template-title"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0))
+            .withOffset(CGVector(dx: 0, dy: -8)).tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+
+        // Nothing typed: Cancel closes it without asking.
+        let editor = app.navigationBars["Create template"]
+        editor.buttons["Cancel"].tap()
+        XCTAssertTrue(editor.waitForNonExistence(timeout: 5))
+
+        // Typing needs no tap first. Cancel then asks, so nothing is lost by accident.
+        create.tap()
+        assertTemplateEditorIsReady(app)
+        app.typeText("ARMS")
+        XCTAssertEqual(app.textFields["template-title"].value as? String, "ARMS")
+        editor.buttons["Cancel"].tap()
+        let discard = app.buttons["Discard this template"]
+        XCTAssertTrue(discard.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Discard this template?"].exists)
+        discard.tap()
+        XCTAssertTrue(editor.waitForNonExistence(timeout: 5))
+
+        // A group alone counts as a change, and a swipe down asks too. Tapping away keeps it.
+        create.tap()
+        assertTemplateEditorIsReady(app)
+        app.buttons["Add Group"].tap()
+        XCTAssertTrue(app.textFields["group-1-title"].waitForExistence(timeout: 5))
+        swipeDown(editor, in: app)
+        XCTAssertTrue(discard.waitForExistence(timeout: 5))
+        // Between the question and the keyboard, which would take the tap.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.57)).tap()
+        XCTAssertTrue(discard.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.textFields["group-1-title"].exists)
+
+        // Taking the group out again leaves nothing to lose.
+        app.buttons["Remove group 1"].tap()
+        // The question can take this tap while it is still closing.
+        if !app.textFields["group-1-title"].waitForNonExistence(timeout: 2) { app.buttons["Remove group 1"].tap() }
+        XCTAssertTrue(app.textFields["group-1-title"].waitForNonExistence(timeout: 5))
+        editor.buttons["Cancel"].tap()
+        XCTAssertTrue(editor.waitForNonExistence(timeout: 5))
+        app.buttons["gym-tab-history"].tap()
+    }
+
+    @MainActor
+    func testTheTemplateTitleExplainsWhatIsWrong() throws {
+        let app = launchGym(seeded: true)
+        app.buttons["gym-tab-library"].tap()
+        app.buttons["Create template"].tap()
+        assertTemplateEditorIsReady(app)
+        let duplicate = app.staticTexts["A template with this name exists"]
+        let tooLong = app.staticTexts["Use 40 characters or fewer"]
+        XCTAssertFalse(duplicate.exists)
+
+        app.typeText(" legs ")
+        XCTAssertTrue(duplicate.waitForExistence(timeout: 5))
+
+        app.typeText("day")
+        XCTAssertTrue(duplicate.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(app.textFields["template-title"].value as? String, " legs day")
+
+        // "legs day" is 8 characters: 32 more fit, the next one doesn't.
+        app.typeText(String(repeating: "a", count: 32))
+        XCTAssertFalse(tooLong.exists)
+        app.typeText("a")
+        XCTAssertTrue(tooLong.waitForExistence(timeout: 5))
+        app.typeText(XCUIKeyboardKey.delete.rawValue)
+        XCTAssertTrue(tooLong.waitForNonExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testAddingGroupsPutsTheCursorInTheNewTitle() throws {
+        let app = launchGym(seeded: true)
+        app.buttons["gym-tab-library"].tap()
+        app.buttons["Create template"].tap()
+        assertTemplateEditorIsReady(app)
+
+        app.buttons["Add Group"].tap()
+        let firstTitle = app.textFields["group-1-title"]
+        XCTAssertTrue(firstTitle.waitForExistence(timeout: 5))
+        XCTAssertFalse(element(app, labelContaining: "No groups yet").exists)
+        XCTAssertTrue(app.buttons["Add Exercise"].exists)
+        XCTAssertTrue(waitUntil { firstTitle.value(forKey: "hasKeyboardFocus") as? Bool == true })
+        app.typeText("CHEST")
+        XCTAssertEqual(firstTitle.value as? String, "CHEST")
+
+        // Too long a title says so until it fits.
+        let tooLong = app.staticTexts["Use 24 characters or fewer for the title"]
+        app.typeText(String(repeating: "a", count: 20))
+        XCTAssertTrue(tooLong.waitForExistence(timeout: 5))
+        app.typeText(XCUIKeyboardKey.delete.rawValue)
+        XCTAssertTrue(tooLong.waitForNonExistence(timeout: 5))
+
+        let note = app.descendants(matching: .any)["group-1-note"].firstMatch
+        note.tap()
+        app.typeText("Slow on the way down")
+        XCTAssertEqual(note.value as? String, "Slow on the way down")
+
+        // The next group goes below, with the cursor in it and above the keyboard.
+        app.buttons["Add Group"].tap()
+        let secondTitle = app.textFields["group-2-title"]
+        XCTAssertTrue(secondTitle.waitForExistence(timeout: 5))
+        XCTAssertTrue(waitUntil { secondTitle.value(forKey: "hasKeyboardFocus") as? Bool == true })
+        app.typeText("TRI")
+        XCTAssertEqual(secondTitle.value as? String, "TRI")
+        XCTAssertLessThanOrEqual(secondTitle.frame.maxY, app.keyboards.firstMatch.frame.minY)
+        XCTAssertGreaterThan(secondTitle.frame.minY, firstTitle.frame.maxY)
+    }
+
+    @MainActor
+    func testPickingExercisesForAGroup() throws {
+        let app = launchGym(seeded: true)
+        app.buttons["gym-tab-library"].tap()
+        app.buttons["Create template"].tap()
+        assertTemplateEditorIsReady(app)
+        app.buttons["Add Group"].tap()
+        let addExercise = app.buttons["Add Exercise"]
+        XCTAssertTrue(addExercise.waitForExistence(timeout: 5))
+
+        // Today's chest workout was used last, so its exercises come first.
+        addExercise.tap()
+        let picker = app.navigationBars["Add exercise"]
+        XCTAssertTrue(picker.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+        let incline = app.buttons["Bench Press – Incline Dumbbell"]
+        XCTAssertTrue(incline.waitForExistence(timeout: 5))
+        XCTAssertLessThan(app.buttons["Dips"].frame.minY, app.buttons["Lat Pulldown"].frame.minY)
+        incline.tap()
+        XCTAssertTrue(picker.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(element(app, labelContaining: "Bench Press – Incline Dumbbell").exists)
+        XCTAssertFalse(app.keyboards.firstMatch.exists)
+
+        // Typing filters, and the next pick goes below the first.
+        addExercise.tap()
+        XCTAssertTrue(picker.waitForExistence(timeout: 5))
+        let field = app.descendants(matching: .any)["search-field"].firstMatch
+        field.tap()
+        field.typeText("squat")
+        XCTAssertTrue(app.buttons["Dips"].waitForNonExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Create ‘squat’"].exists)
+        app.buttons["Squat"].tap()
+        XCTAssertTrue(picker.waitForNonExistence(timeout: 5))
+        XCTAssertGreaterThan(
+            element(app, labelContaining: "Squat").frame.minY,
+            element(app, labelContaining: "Bench Press – Incline Dumbbell").frame.maxY - 1)
+
+        // Cancel adds nothing.
+        addExercise.tap()
+        XCTAssertTrue(picker.waitForExistence(timeout: 5))
+        picker.buttons["Cancel"].tap()
+        XCTAssertTrue(picker.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(element(app, labelContaining: "Dips").exists)
+    }
+
+    @MainActor
+    func testCreatingAnExerciseFromThePicker() throws {
+        let app = launchGym(seeded: false)
+        app.buttons["gym-tab-library"].tap()
+        app.buttons["Create template"].tap()
+        assertTemplateEditorIsReady(app)
+        app.buttons["Add Group"].tap()
+        let addExercise = app.buttons["Add Exercise"]
+        XCTAssertTrue(addExercise.waitForExistence(timeout: 5))
+        addExercise.tap()
+        let picker = app.navigationBars["Add exercise"]
+        XCTAssertTrue(picker.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Create exercise"].waitForExistence(timeout: 5))
+
+        // Nothing found: the form starts with what was typed, with the cursor in the variant.
+        let field = app.descendants(matching: .any)["search-field"].firstMatch
+        field.tap()
+        field.typeText("Curl")
+        app.buttons["Create ‘Curl’"].tap()
+        let form = app.navigationBars["New exercise"]
+        XCTAssertTrue(form.waitForExistence(timeout: 5))
+        let movement = app.textFields["exercise-movement"]
+        let variant = app.textFields["exercise-variant"]
+        XCTAssertEqual(movement.value as? String, "Curl")
+        XCTAssertTrue(waitUntil { variant.value(forKey: "hasKeyboardFocus") as? Bool == true })
+        app.typeText("Hammer")
+        form.buttons["Add"].tap()
+        XCTAssertTrue(form.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(element(app, labelContaining: "Curl – Hammer").waitForExistence(timeout: 5))
+
+        // It is in the library now. A part of its name can still be a new exercise, and the form
+        // needs a movement.
+        addExercise.tap()
+        XCTAssertTrue(app.buttons["Curl – Hammer"].waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("Cur")
+        XCTAssertTrue(app.buttons["Curl – Hammer"].exists)
+        app.buttons["Create ‘Cur’"].tap()
+        XCTAssertTrue(form.waitForExistence(timeout: 5))
+        movement.tap()
+        app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 3))
+        XCTAssertFalse(form.buttons["Add"].isEnabled)
+
+        // The same movement and variant in another case is the same exercise.
+        app.typeText("CURL")
+        variant.tap()
+        app.typeText("hammer")
+        XCTAssertTrue(element(app, labelContaining: "You already have this exercise").waitForExistence(timeout: 5))
+        form.buttons["Add"].tap()
+        XCTAssertTrue(form.waitForNonExistence(timeout: 5))
+        addExercise.tap()
+        XCTAssertTrue(picker.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Curl – Hammer"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons.matching(identifier: "Curl – Hammer").count, 1)
+    }
+
+    @MainActor
+    func testSettingAGoal() throws {
+        let app = launchGym(seeded: true)
+        app.buttons["gym-tab-library"].tap()
+        app.buttons["Create template"].tap()
+        assertTemplateEditorIsReady(app)
+        app.buttons["Add Group"].tap()
+        app.buttons["Add Exercise"].tap()
+        XCTAssertTrue(app.buttons["Dips"].waitForExistence(timeout: 5))
+        app.buttons["Dips"].tap()
+        let row = app.buttons["Dips, 3 × 10, no weight yet"]
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+
+        // Steppers and the number pad. Typing replaces the old number, and rounds to a step.
+        row.tap()
+        let goal = app.navigationBars["Goal"]
+        XCTAssertTrue(goal.waitForExistence(timeout: 5))
+        let weight = app.textFields["Weight in pounds"]
+        XCTAssertFalse(app.buttons["Decrease weight in pounds"].isEnabled)
+        app.buttons["Increase weight in pounds"].tap()
+        XCTAssertEqual(weight.value as? String, "2.5")
+        app.buttons["Increase sets"].tap()
+        app.textFields["Reps"].tap()
+        app.typeText("8")
+        weight.tap()
+        app.typeText("46")
+        goal.buttons["Done"].tap()
+        XCTAssertTrue(goal.waitForNonExistence(timeout: 5))
+        let set = app.buttons["Dips, 4 × 8 @ 45 lb"]
+        XCTAssertTrue(set.waitForExistence(timeout: 5))
+
+        // Numbers stay within their limits.
+        set.tap()
+        XCTAssertTrue(goal.waitForExistence(timeout: 5))
+        app.textFields["Sets"].tap()
+        app.typeText("99")
+        app.textFields["Reps"].tap()
+        XCTAssertEqual(app.textFields["Sets"].value as? String, "10")
+        XCTAssertFalse(app.buttons["Increase sets"].isEnabled)
+
+        // Bodyweight takes the place of the weight.
+        app.switches["Bodyweight (BW)"].switches.firstMatch.tap()
+        XCTAssertTrue(weight.waitForNonExistence(timeout: 5))
+        goal.buttons["Done"].tap()
+        XCTAssertTrue(app.buttons["Dips, 10 × 8 @ BW"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testSavingATemplateAsksForWhatIsMissing() throws {
+        let app = launchGym(seeded: true)
+        app.buttons["gym-tab-library"].tap()
+        app.buttons["Create template"].tap()
+        assertTemplateEditorIsReady(app)
+        let editor = app.navigationBars["Create template"]
+        let save = editor.buttons["Save"]
+        func reason(_ text: String) -> XCUIElement { app.staticTexts[text] }
+        func hasFocus(_ field: XCUIElement) -> Bool {
+            waitUntil { field.value(forKey: "hasKeyboardFocus") as? Bool == true }
+        }
+
+        // Nothing is called missing until Save is tapped. Then the cursor is in the title.
+        XCTAssertFalse(reason("Give the template a title").exists)
+        app.keyboards.buttons["done"].tap()
+        save.tap()
+        XCTAssertTrue(reason("Give the template a title").waitForExistence(timeout: 5))
+        XCTAssertTrue(reason("Add at least one group").exists)
+        XCTAssertTrue(hasFocus(app.textFields["template-title"]))
+        app.typeText("ARMS")
+        XCTAssertTrue(reason("Give the template a title").waitForNonExistence(timeout: 5))
+
+        // A new group isn't called wrong before the next Save.
+        app.buttons["Add Group"].tap()
+        let groupTitle = app.textFields["group-1-title"]
+        XCTAssertTrue(hasFocus(groupTitle))
+        XCTAssertFalse(reason("Give the group a title").exists)
+        save.tap()
+        XCTAssertTrue(reason("Give the group a title").waitForExistence(timeout: 5))
+        XCTAssertTrue(hasFocus(groupTitle))
+        app.typeText("TRI")
+        XCTAssertTrue(reason("Add at least one exercise").waitForExistence(timeout: 5))
+
+        app.buttons["Add Exercise"].tap()
+        XCTAssertTrue(app.buttons["Dips"].waitForExistence(timeout: 5))
+        app.buttons["Dips"].tap()
+        let dips = app.buttons["Dips, 3 × 10, no weight yet"]
+        XCTAssertTrue(dips.waitForExistence(timeout: 5))
+        save.tap()
+        XCTAssertTrue(reason("Set a weight or bodyweight").waitForExistence(timeout: 5))
+        dips.tap()
+        let goal = app.navigationBars["Goal"]
+        XCTAssertTrue(goal.waitForExistence(timeout: 5))
+        app.switches["Bodyweight (BW)"].switches.firstMatch.tap()
+        goal.buttons["Done"].tap()
+        XCTAssertTrue(goal.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(reason("Set a weight or bodyweight").exists)
+
+        // Complete: it closes, and the template is first in the Library. It only offers to start a
+        // workout when the editor was opened for that.
+        save.tap()
+        XCTAssertTrue(editor.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(app.alerts["Start this workout now?"].waitForExistence(timeout: 1))
+        let arms = element(app, labelContaining: "ARMS")
+        XCTAssertTrue(arms.waitForExistence(timeout: 5))
+        for other in ["CHEST and TRI", "LEGS"] {
+            XCTAssertLessThan(arms.frame.minY, element(app, labelContaining: other).frame.minY)
+        }
+    }
+
+    @MainActor
+    func testEditingATemplateLeavesPastWorkoutsAlone() throws {
+        let app = launchGym(seeded: true)
+        app.buttons["gym-tab-library"].tap()
+        let legs = app.buttons["LEGS"]
+        XCTAssertTrue(legs.waitForExistence(timeout: 5))
+        legs.tap()
+
+        // Filled in, without the keyboard. Nothing changed, so Cancel doesn't ask.
+        let editor = app.navigationBars["Edit template"]
+        let title = app.textFields["template-title"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 5))
+        XCTAssertEqual(title.value as? String, "LEGS")
+        XCTAssertEqual(app.textFields["group-1-title"].value as? String, "Main")
+        XCTAssertTrue(app.buttons["Squat, 5 × 5 @ 225 lb"].exists)
+        XCTAssertFalse(app.keyboards.firstMatch.exists)
+        editor.buttons["Cancel"].tap()
+        XCTAssertTrue(editor.waitForNonExistence(timeout: 5))
+
+        // Changes are asked about, and discarding them keeps the template as it was.
+        func rename() {
+            legs.tap()
+            XCTAssertTrue(editor.waitForExistence(timeout: 5))
+            title.tap()
+            XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+            app.typeText(" DAY")
+            XCTAssertEqual(title.value as? String, "LEGS DAY")
+        }
+        rename()
+        editor.buttons["Cancel"].tap()
+        XCTAssertTrue(app.buttons["Discard changes"].waitForExistence(timeout: 5))
+        app.buttons["Discard changes"].tap()
+        XCTAssertTrue(editor.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(legs.exists)
+
+        rename()
+        app.buttons["Squat, 5 × 5 @ 225 lb"].tap()
+        let goal = app.navigationBars["Goal"]
+        XCTAssertTrue(goal.waitForExistence(timeout: 5))
+        app.buttons["Increase weight in pounds"].tap()
+        goal.buttons["Done"].tap()
+        XCTAssertTrue(goal.waitForNonExistence(timeout: 5))
+        editor.buttons["Save"].tap()
+        XCTAssertTrue(editor.waitForNonExistence(timeout: 5))
+        let renamed = app.buttons["LEGS DAY"]
+        XCTAssertTrue(renamed.waitForExistence(timeout: 5))
+        XCTAssertFalse(legs.exists)
+        renamed.tap()
+        XCTAssertTrue(app.buttons["Squat, 5 × 5 @ 227.5 lb"].waitForExistence(timeout: 5))
+        editor.buttons["Cancel"].tap()
+        XCTAssertTrue(editor.waitForNonExistence(timeout: 5))
+
+        // Past workouts keep the old name.
+        app.buttons["gym-tab-history"].tap()
+        XCTAssertNotNil(tappable(app, labelContaining: "LEGS"))
+        XCTAssertFalse(element(app, labelContaining: "LEGS DAY").exists)
+    }
+
+    @MainActor
+    func testSwipingATemplateDeletesItAfterConfirming() throws {
+        let app = launchGym(seeded: true)
+        app.buttons["gym-tab-library"].tap()
+        let legs = app.buttons["LEGS"]
+        XCTAssertTrue(legs.waitForExistence(timeout: 5))
+        let confirm = app.buttons["Delete template"]
+        func swipeLeft(to dx: CGFloat) {
+            legs.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)).press(
+                forDuration: 0.05, thenDragTo: legs.coordinate(withNormalizedOffset: CGVector(dx: dx, dy: 0.5)),
+                withVelocity: .slow, thenHoldForDuration: 0.2)
+        }
+
+        // A short swipe shows the button. Tapping away from the question keeps the template.
+        swipeLeft(to: 0.5)
+        let remove = app.buttons["Remove LEGS"]
+        XCTAssertTrue(remove.waitForExistence(timeout: 5))
+        remove.tap()
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Delete LEGS?"].exists)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
+        XCTAssertTrue(confirm.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(legs.exists)
+
+        // A long swipe asks too.
+        swipeLeft(to: 0.05)
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        confirm.tap()
+        XCTAssertTrue(legs.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["SHOULDERS"].exists)
+
+        // Its workouts stay in History.
+        app.buttons["gym-tab-history"].tap()
+        XCTAssertNotNil(tappable(app, labelContaining: "LEGS, "))
+    }
+
+    @MainActor
+    func testReorderingExercisesAndGroups() throws {
+        let app = launchGym(seeded: true)
+        app.buttons["gym-tab-library"].tap()
+        app.buttons["Create template"].tap()
+        assertTemplateEditorIsReady(app)
+
+        func pick(_ exercise: String, inGroup group: Int) {
+            app.buttons.matching(identifier: "Add Exercise").element(boundBy: group).tap()
+            XCTAssertTrue(app.buttons[exercise].waitForExistence(timeout: 5))
+            app.buttons[exercise].tap()
+            XCTAssertTrue(app.navigationBars["Add exercise"].waitForNonExistence(timeout: 5))
+        }
+        func handle(_ name: String) -> XCUIElement { app.buttons["Reorder \(name)"] }
+        func drag(_ name: String, to other: XCUIElement, dy: CGFloat) {
+            let end = other.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: dy))
+            handle(name).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                .press(forDuration: 0.2, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)
+        }
+        func assertOrder(_ names: [String], line: UInt = #line) {
+            let tops = names.map { handle($0).frame.minY }
+            XCTAssertEqual(tops, tops.sorted(), "\(names)", line: line)
+        }
+
+        // Nothing to reorder with one exercise.
+        app.buttons["Add Group"].tap()
+        app.typeText("CHEST")
+        pick("Dips", inGroup: 0)
+        XCTAssertFalse(handle("Dips").exists)
+        pick("Cable Fly", inGroup: 0)
+        assertOrder(["Dips", "Cable Fly"])
+
+        // Within a group, and into another one.
+        drag("Dips", to: handle("Cable Fly"), dy: 0.9)
+        assertOrder(["Cable Fly", "Dips"])
+        app.buttons["Add Group"].tap()
+        app.typeText("TRI")
+        pick("Pull-up", inGroup: 1)
+        assertOrder(["group 1", "Cable Fly", "Dips", "group 2", "Pull-up"])
+        drag("Cable Fly", to: handle("Pull-up"), dy: 0.9)
+        assertOrder(["group 1", "Dips", "group 2", "Pull-up", "Cable Fly"])
+
+        // A group moves with its exercises.
+        drag("group 2", to: app.textFields["template-title"], dy: 0.5)
+        assertOrder(["group 1", "Pull-up", "Cable Fly", "group 2", "Dips"])
+        XCTAssertEqual(app.textFields["group-1-title"].value as? String, "TRI")
+        XCTAssertEqual(app.textFields["group-2-title"].value as? String, "CHEST")
+    }
+
+    @MainActor
+    func testRemovingExercisesAndGroups() throws {
+        let app = launchGym(seeded: true)
+        app.buttons["gym-tab-library"].tap()
+        app.buttons["Create template"].tap()
+        assertTemplateEditorIsReady(app)
+
+        func pick(_ exercise: String) {
+            app.buttons["Add Exercise"].firstMatch.tap()
+            XCTAssertTrue(app.buttons[exercise].waitForExistence(timeout: 5))
+            app.buttons[exercise].tap()
+            XCTAssertTrue(app.navigationBars["Add exercise"].waitForNonExistence(timeout: 5))
+        }
+        func row(_ exercise: String) -> XCUIElement { app.buttons["\(exercise), 3 × 10, no weight yet"] }
+        func swipeLeft(_ exercise: String, to dx: CGFloat) {
+            let row = row(exercise)
+            row.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5))
+                .press(
+                    forDuration: 0.05, thenDragTo: row.coordinate(withNormalizedOffset: CGVector(dx: dx, dy: 0.5)),
+                    withVelocity: .slow, thenHoldForDuration: 0.2)
+        }
+
+        app.buttons["Add Group"].tap()
+        app.typeText("CHEST")
+        pick("Dips")
+        pick("Cable Fly")
+        pick("Bench Press")
+
+        // A short swipe shows the button. A tap on the row closes it again.
+        swipeLeft("Dips", to: 0.55)
+        let remove = app.buttons["Remove Dips"]
+        XCTAssertTrue(remove.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.navigationBars["Goal"].exists)
+        row("Dips").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(remove.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(app.navigationBars["Goal"].exists)
+
+        // Opening one row closes another, and the button removes it.
+        swipeLeft("Dips", to: 0.55)
+        XCTAssertTrue(remove.waitForExistence(timeout: 5))
+        swipeLeft("Cable Fly", to: 0.55)
+        XCTAssertTrue(app.buttons["Remove Cable Fly"].waitForExistence(timeout: 5))
+        XCTAssertTrue(remove.waitForNonExistence(timeout: 5))
+        app.buttons["Remove Cable Fly"].tap()
+        XCTAssertTrue(row("Cable Fly").waitForNonExistence(timeout: 5))
+
+        // A long swipe removes at once.
+        swipeLeft("Bench Press", to: 0.05)
+        XCTAssertTrue(row("Bench Press").waitForNonExistence(timeout: 5))
+        XCTAssertTrue(row("Dips").exists)
+
+        // An empty group goes right away, even while its title is being typed.
+        app.buttons["Add Group"].tap()
+        app.typeText("TRI")
+        app.buttons["Remove group 2"].tap()
+        XCTAssertTrue(app.textFields["group-2-title"].waitForNonExistence(timeout: 5))
+
+        // One with exercises asks first.
+        app.buttons["Remove group 1"].tap()
+        let confirm = app.buttons["Remove group"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Remove CHEST?"].exists)
+        confirm.tap()
+        XCTAssertTrue(row("Dips").waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Add Group"].waitForExistence(timeout: 5))
+
+        // The exercises are still in the library.
+        app.buttons["Add Group"].tap()
+        app.buttons["Add Exercise"].tap()
+        for exercise in ["Dips", "Cable Fly", "Bench Press"] {
+            XCTAssertTrue(app.buttons[exercise].waitForExistence(timeout: 5), exercise)
+        }
     }
 
     /// Seeds sample data (only into an empty store) and opens the in-progress session by link.

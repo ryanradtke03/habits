@@ -66,7 +66,8 @@ DesignSystem/
 ├── Materials/
 │   └── Glass.swift        .dsGlass(), .dsGlassTinted()
 ├── Components/
-│   ├── GroupedSection.swift     rows on a fill with separators, header and footer
+│   ├── GroupedSection.swift     rows on a fill with separators, header, footer and error
+│   ├── ErrorNote.swift          one line on what to fix; .needsFixing tints the row
 │   ├── SectionHeader.swift      footnote header with optional accessory
 │   ├── ListRow.swift            title, subtitle, icon, value, chevron, accessory
 │   ├── EmptyState.swift         icon, title, message, optional action
@@ -74,10 +75,13 @@ DesignSystem/
 │   ├── TintedButton.swift       the one main action per screen (tinted glass)
 │   ├── PillButton.swift         secondary content action, primary or accent role
 │   ├── DSPressButtonStyle.swift shared pressed and disabled states
-│   ├── SearchBar.swift          floating search field with clear and cancel (glass)
+│   ├── SearchBar.swift          floating search field with clear and optional cancel (glass)
 │   ├── NoteField.swift          growing text field for notes
+│   ├── TextFieldRow.swift       text field as a section row, one line or growing
+│   ├── SwipeToRemove.swift      swipe a section row left to remove it
 │   ├── SheetScaffold.swift      every sheet's title, Cancel and discard-changes prompt
-│   └── ValueStepper.swift       − value + for reps and weight
+│   ├── ValueStepper.swift       − value + for reps and weight
+│   └── NumberEntryStepper.swift − value + where the number can also be typed
 └── DesignSystemCatalogView.swift   every token and component on one screen (Debug menu)
 ```
 

@@ -1,13 +1,20 @@
 import SwiftUI
 
-/// The Library tab: workout templates, most recently used first.
+/// The Library tab: workout templates, most recently used or made first.
 struct GymLibraryView: View {
     /// Shows only the templates this finds, if there is a search.
     var search: GymSearch?
-    /// Runs when the empty state's button is tapped.
+    /// Goes up when a template is created. The list then goes to its top, where the new one is.
+    var createdCount = 0
+    let onEdit: (WorkoutTemplate) -> Void
+    /// Runs when "Create template" is tapped, in the list or in the empty state.
     let onCreateTemplate: () -> Void
 
     @Environment(GymStore.self) private var store
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    @State private var swipedRow: WorkoutTemplate?
+    @State private var deleteFailed = false
 
     var body: some View {
         let templates = (try? store.templates()) ?? []
@@ -16,8 +23,11 @@ struct GymLibraryView: View {
             if templates.isEmpty {
                 emptyState
             } else {
-                list(of: templates)
+                list(of: templates, canCreate: true)
                     .returnsToTopAfterSearch()
+                    .drivesLargeTitle()
+                    // A new list starts at its top.
+                    .id(createdCount)
             }
         }
         .searchResults(for: search) { search in
@@ -25,10 +35,14 @@ struct GymLibraryView: View {
             if found.isEmpty {
                 NoSearchResults(search: search)
             } else {
-                list(of: found)
+                list(of: found, canCreate: false)
             }
         }
         .scrollEdgeEffectStyle(.soft, for: .vertical)
+        .alert("Couldn't delete the template", isPresented: $deleteFailed) {
+        } message: {
+            Text("It is still in your Library. Try again.")
+        }
         .accessibilityIdentifier("gym-library")
     }
 
@@ -43,22 +57,46 @@ struct GymLibraryView: View {
             )
         }
         .defaultScrollAnchor(.center, for: .alignment)
+        .drivesLargeTitle()
     }
 
-    private func list(of templates: [WorkoutTemplate]) -> some View {
+    private func list(of templates: [WorkoutTemplate], canCreate: Bool) -> some View {
         ScrollView {
-            GroupedSection {
-                ForEach(templates) { template in
-                    ListRow(template.title)
+            VStack(spacing: Spacing.section) {
+                if canCreate {
+                    GroupedSection {
+                        ListRow("Create template", icon: "plus", action: onCreateTemplate)
+                    }
+                }
+                GroupedSection {
+                    ForEach(templates) { template in
+                        TemplateRow(template: template, swipedRow: $swipedRow) {
+                            onEdit(template)
+                        } onDelete: {
+                            delete(template)
+                        }
+                    }
                 }
             }
             .padding(Spacing.lg)
+        }
+        .onScrollPhaseChange { _, phase in
+            guard phase == .interacting, swipedRow != nil else { return }
+            withMotion(.quick, reduceMotion: reduceMotion) { swipedRow = nil }
+        }
+    }
+
+    private func delete(_ template: WorkoutTemplate) {
+        do {
+            try withMotion(.standard, reduceMotion: reduceMotion) { try store.delete(template) }
+        } catch {
+            deleteFailed = true
         }
     }
 }
 
 #Preview(traits: .sampleData) {
-    GymLibraryView {}
+    GymLibraryView(onEdit: { _ in }, onCreateTemplate: {})
         .background(Color.ds.bg)
         .preferredColorScheme(.dark)
 }

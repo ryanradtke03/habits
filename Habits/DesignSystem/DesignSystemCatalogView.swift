@@ -24,7 +24,9 @@
                     CatalogContentComponents()
                     CatalogButtons()
                     CatalogStepper()
+                    CatalogSwipe()
                     CatalogNoteField()
+                    CatalogTextFieldRow()
                     CatalogSearchBar()
                     CatalogSheet()
                 }
@@ -61,6 +63,7 @@
             ("bg", Color.ds.bg), ("surface", Color.ds.surface), ("text", Color.ds.text),
             ("textSecondary", Color.ds.textSecondary), ("separator", Color.ds.separator),
             ("fill", Color.ds.fill), ("fillStrong", Color.ds.fillStrong), ("destructive", Color.ds.destructive),
+            ("destructiveFill", Color.ds.destructiveFill),
         ]
         private let spaceColors: [(String, SpaceColor)] = [
             ("primary", Color.ds.primary), ("accent", Color.ds.accent),
@@ -287,6 +290,17 @@
         }
     }
 
+    private struct CatalogTextFieldRow: View {
+        @State private var text = ""
+
+        var body: some View {
+            GroupedSection("TextFieldRow", error: text.isEmpty ? nil : "An error replaces the footer") {
+                TextFieldRow("Example title", prompt: "CHEST and TRI", text: $text)
+                    .needsFixing(!text.isEmpty)
+            }
+        }
+    }
+
     private struct CatalogNoteField: View {
         @State private var note = ""
 
@@ -301,11 +315,28 @@
     private struct CatalogStepper: View {
         @State private var reps = 8
         @State private var weight = 62.5
+        @State private var typedWeight: Double?
 
         var body: some View {
             GroupedSection("ValueStepper") {
                 ListRow("Reps") { ValueStepper("Reps", value: $reps) }
                 ListRow("Weight") { ValueStepper("Weight", value: $weight) }
+                ListRow("Typed") {
+                    NumberEntryStepper("Typed weight", value: $typedWeight, step: 2.5, range: 0...1000)
+                }
+            }
+        }
+    }
+
+    private struct CatalogSwipe: View {
+        @State private var rows = ["Bench Press", "Cable Fly", "Dips"]
+        @State private var openRow: String?
+
+        var body: some View {
+            GroupedSection("SwipeToRemove", footer: "Swipe a row left.") {
+                ForEach(rows, id: \.self) { row in
+                    ListRow(row).swipeToRemove(row, id: row, openRow: $openRow) { rows.removeAll { $0 == row } }
+                }
             }
         }
     }
