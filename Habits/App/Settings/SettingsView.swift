@@ -22,6 +22,11 @@ struct SettingsView: View {
     @State private var pendingImport: PendingImport?
     /// Why the picked file can't be imported.
     @State private var importError: BackupError?
+    @State private var importSummary: ImportSummary?
+    @State private var importFailed = false
+    /// The import just written, shown once the preview has closed: an alert can't open over a sheet
+    /// that is closing.
+    @State private var finishedImport: ImportSummary??
     private let buildInfo = BuildInfo.current()
 
     var body: some View {
@@ -50,7 +55,14 @@ struct SettingsView: View {
             case .failure: importError = .unreadable
             }
         }
-        .sheet(item: $pendingImport) { pending in
+        .sheet(item: $pendingImport) {
+            switch finishedImport {
+            case .some(.some(let summary)): importSummary = summary
+            case .some(.none): importFailed = true
+            case .none: break
+            }
+            finishedImport = nil
+        } content: { pending in
             ImportPreviewSheet(backup: pending.backup, fileName: pending.fileName) { mode in
                 finishImport(pending.backup, mode: mode)
             }
@@ -62,6 +74,18 @@ struct SettingsView: View {
         ) { _ in
         } message: { error in
             Text(error.message)
+        }
+        .alert(
+            "Import finished",
+            isPresented: Binding(get: { importSummary != nil }, set: { if !$0 { importSummary = nil } }),
+            presenting: importSummary
+        ) { _ in
+        } message: { summary in
+            Text(summary.message)
+        }
+        .alert("Couldn't import", isPresented: $importFailed) {
+        } message: {
+            Text("Nothing was changed. Your data is as it was.")
         }
         .alert("Couldn't export", isPresented: $exportFailed) {
         } message: {
@@ -95,7 +119,16 @@ struct SettingsView: View {
         }
     }
 
+    /// Writes the backup in one transaction and says what changed. Replace also restores the
+    /// backup's settings.
     private func finishImport(_ backup: GymBackup, mode: ImportMode) {
+        do {
+            let summary = try store.importBackup(backup, mode: mode)
+            if mode == .replace { backup.settings.apply() }
+            finishedImport = .some(summary)
+        } catch {
+            finishedImport = .some(nil)
+        }
         pendingImport = nil
     }
 

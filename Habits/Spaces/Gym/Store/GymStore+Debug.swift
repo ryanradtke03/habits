@@ -12,25 +12,9 @@
         }
 
         /// Deletes every Gym record. Cannot be undone.
-        ///
-        /// Deletes object by object: SwiftData's batch `delete(model:)` refuses rows whose
-        /// inverse relationships need nullifying (Core Data error 134050).
         func deleteAllData() throws {
-            try deleteAll(SetEntry.self)
-            try deleteAll(SessionExercise.self)
-            try deleteAll(SessionGroup.self)
-            try deleteAll(Session.self)
-            try deleteAll(TemplateExercise.self)
-            try deleteAll(TemplateGroup.self)
-            try deleteAll(WorkoutTemplate.self)
-            try deleteAll(ExerciseDef.self)
+            try deleteEverything()
             try save()
-        }
-
-        private func deleteAll<Model: PersistentModel>(_: Model.Type) throws {
-            for model in try context.fetch(FetchDescriptor<Model>()) {
-                context.delete(model)
-            }
         }
 
         /// Adds `SampleData`. Callers decide whether the store must be empty first.

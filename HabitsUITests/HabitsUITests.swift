@@ -1647,6 +1647,40 @@ final class HabitsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["settings-weight-step"].label.contains("10 lb"))
         XCTAssertEqual(app.switches["settings-haptics"].value as? String, "0")
     }
+
+    @MainActor
+    func testExportOpensTheShareSheetAndImportPreviewsThenMergesOrReplaces() throws {
+        let app = launchGym(seeded: true, extraArguments: ["-debug.importFromDocuments", "YES"])
+        openSettings(app)
+        XCTAssertTrue(app.descendants(matching: .any)["settings-backup-reminder"].exists)
+        XCTAssertTrue(element(app, labelContaining: "Last backup, Never").exists)
+
+        app.buttons["Export backup"].tap()
+        let share = app.otherElements["ActivityListView"]
+        XCTAssertTrue(share.waitForExistence(timeout: 10))
+        // Cancelled, so it isn't a backup yet.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15)).tap()
+        XCTAssertTrue(share.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(element(app, labelContaining: "Last backup, Never").exists)
+
+        // Merging the file just written finds nothing new.
+        app.buttons["Import backup"].tap()
+        XCTAssertTrue(app.navigationBars["Import backup"].waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, labelContaining: "Workouts, 31").exists)
+        app.buttons["Merge"].tap()
+        let done = app.alerts["Import finished"]
+        XCTAssertTrue(done.waitForExistence(timeout: 5))
+        XCTAssertTrue(done.staticTexts.matching(labelContaining: "Nothing new to add. Skipped").firstMatch.exists)
+        done.buttons.firstMatch.tap()
+
+        // Replace asks first.
+        app.buttons["Import backup"].tap()
+        XCTAssertTrue(app.navigationBars["Import backup"].waitForExistence(timeout: 5))
+        app.buttons["Replace all"].tap()
+        app.sheets.buttons["Replace all"].firstMatch.tap()
+        XCTAssertTrue(done.waitForExistence(timeout: 5))
+        XCTAssertTrue(done.staticTexts.matching(labelContaining: "Restored").firstMatch.exists)
+    }
 }
 
 extension XCUIElementQuery {
