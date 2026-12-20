@@ -20,14 +20,7 @@ struct ExerciseCard: View {
                 if isEditing {
                     SetEditRow(number: index + 1, set: binding(for: set)) { delete(set.id) }
                 } else {
-                    ListRow(
-                        set.text,
-                        subtitle: set.note.isEmpty ? nil : set.note,
-                        icon: "\(index + 1).circle",
-                        value: set.timeText
-                    )
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(set.accessibilityLabel(number: index + 1))
+                    LoggedSetRow(number: index + 1, set: set)
                 }
             }
         }
@@ -71,6 +64,23 @@ struct ExerciseCard: View {
         withMotion(.standard, reduceMotion: reduceMotion) {
             exercise.sets.removeAll { $0.id == id }
         }
+    }
+}
+
+/// One logged set: its number, reps and weight, note and time.
+struct LoggedSetRow: View {
+    let number: Int
+    let set: SessionDetail.LoggedSet
+
+    var body: some View {
+        ListRow(
+            set.text,
+            subtitle: set.note.isEmpty ? nil : set.note,
+            icon: "\(number).circle",
+            value: set.timeText
+        )
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(set.accessibilityLabel(number: number))
     }
 }
 
@@ -142,7 +152,7 @@ private struct SetEditRow: View {
 }
 
 /// Sets done, total reps and top weight, side by side. Stacked at accessibility text sizes.
-private struct ExerciseTotalsRow: View {
+struct ExerciseTotalsRow: View {
     let totals: ExerciseTotals
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize

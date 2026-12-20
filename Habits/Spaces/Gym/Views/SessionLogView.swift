@@ -1,3 +1,4 @@
+import SwiftData
 import SwiftUI
 
 /// The screen used while working out: every group and exercise of an unfinished workout, with a
@@ -8,7 +9,11 @@ struct SessionLogView: View {
     let session: Session
 
     @Environment(GymStore.self) private var store
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    /// The one exercise that is open.
+    @State private var expanded: PersistentIdentifier?
+    @State private var scrollPosition = ScrollPosition(idType: PersistentIdentifier.self)
     @State private var isConfirmingFinish = false
     @State private var saveFailed = false
 
@@ -21,12 +26,17 @@ struct SessionLogView: View {
                     SessionGroupHeader(group: group)
                         .padding(.top, group.id == detail.groups.first?.id ? 0 : Spacing.lg)
                     ForEach(group.exercises) { exercise in
-                        LogExerciseCard(exercise: exercise)
+                        LogExerciseCard(exercise: exercise, isExpanded: exercise.id == expanded) {
+                            toggle(exercise.id)
+                        }
+                        .id(exercise.id)
                     }
                 }
             }
+            .scrollTargetLayout()
             .padding(Spacing.lg)
         }
+        .scrollPosition($scrollPosition)
         .scrollDismissesKeyboard(.interactively)
         .scrollEdgeEffectStyle(.soft, for: .vertical)
         .background(Color.ds.bg)
@@ -41,6 +51,15 @@ struct SessionLogView: View {
             Text("Nothing already logged was lost. Try again.")
         }
         .accessibilityIdentifier("gym-session-log")
+    }
+
+    /// Opens an exercise and closes the one that was open, or closes it if it is the open one.
+    private func toggle(_ id: PersistentIdentifier) {
+        withMotion(.standard, reduceMotion: reduceMotion) {
+            expanded = expanded == id ? nil : id
+            // Closing one above moves the rest up, so make sure the open one is on screen.
+            if expanded != nil { scrollPosition.scrollTo(id: id) }
+        }
     }
 
     private var finishButton: some View {
