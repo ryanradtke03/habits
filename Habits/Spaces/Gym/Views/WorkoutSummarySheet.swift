@@ -1,11 +1,14 @@
 import SwiftUI
 
-/// The recap shown right after a workout is finished: how long it took and what was done against
-/// the goals. Done closes it.
+/// The recap shown right after a workout is finished: how long it took, what was done against the
+/// goals, and, if the plan changed on the way, what changed. Done closes it.
 struct WorkoutSummarySheet: View {
     let session: Session
 
     @Environment(\.dismiss) private var dismiss
+
+    /// Worked out once: what the workout changed compared with the template when it finished.
+    @State private var changes: [PlanChange]?
 
     var body: some View {
         let summary = WorkoutSummary(SessionDetail(session))
@@ -30,6 +33,7 @@ struct WorkoutSummarySheet: View {
                             .accessibilityLabel("\(exercise.name), \(exercise.totals.accessibilityLabel)")
                         }
                     }
+                    if let changes, !changes.isEmpty { templateSection(changes) }
                 }
                 .padding(Spacing.lg)
             }
@@ -43,6 +47,17 @@ struct WorkoutSummarySheet: View {
                 }
             }
         }
+        .onAppear {
+            if changes == nil { changes = session.planChanges }
+        }
         .accessibilityIdentifier("gym-workout-summary")
+    }
+
+    private func templateSection(_ changes: [PlanChange]) -> some View {
+        GroupedSection("Update template?") {
+            ForEach(changes.indices, id: \.self) { index in
+                ListRow(changes[index].text)
+            }
+        }
     }
 }
