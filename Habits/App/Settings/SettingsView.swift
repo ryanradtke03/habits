@@ -10,11 +10,12 @@ struct SettingsView: View {
     @AppStorage(AppSettings.hapticsKey) private var haptics = true
     @AppStorage(AppSettings.lastBackupKey) private var lastBackupSeconds = 0.0
 
+    @Environment(GymStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    @State private var isExporting = false
+    @State private var exportFailed = false
     @State private var isImporting = false
     private let buildInfo = BuildInfo.current()
 
@@ -38,7 +39,24 @@ struct SettingsView: View {
                 }
             }
         }
+        .alert("Couldn't export", isPresented: $exportFailed) {
+        } message: {
+            Text("Nothing was saved. Try again.")
+        }
         .accessibilityIdentifier("settings")
+    }
+
+    /// Writes the backup to Documents and opens the share sheet. "Last backup" changes only once
+    /// the file has been shared or saved.
+    private func export() {
+        do {
+            let url = try BackupFile.write(try store.backup())
+            ShareSheet.present(url) { completed in
+                if completed { lastBackupSeconds = Date.now.timeIntervalSince1970 }
+            }
+        } catch {
+            exportFailed = true
+        }
     }
 
     private var workout: some View {
@@ -127,7 +145,7 @@ struct SettingsView: View {
                 )
                 .accessibilityIdentifier("settings-backup-reminder")
             }
-            ListRow("Export backup", icon: "square.and.arrow.up") { isExporting = true }
+            ListRow("Export backup", icon: "square.and.arrow.up", action: export)
             ListRow("Import backup", icon: "square.and.arrow.down") { isImporting = true }
             ListRow(
                 "Last backup",
@@ -148,7 +166,7 @@ struct SettingsView: View {
     }
 }
 
-#Preview {
+#Preview(traits: .sampleData) {
     SettingsView()
         .preferredColorScheme(.dark)
 }
