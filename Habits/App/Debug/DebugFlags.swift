@@ -41,6 +41,12 @@
             UserDefaults.standard.bool(forKey: "debug.resetSettings")
         }
 
+        /// Make Settings' Import read the newest backup in Documents instead of opening the Files
+        /// picker, which UI tests can't drive. Set with `-debug.importFromDocuments YES`.
+        static var importFromDocuments: Bool {
+            UserDefaults.standard.bool(forKey: "debug.importFromDocuments")
+        }
+
         /// Turn UIKit's animations off. For UI tests, set with `-debug.disableAnimations YES`: they
         /// wait for animations to end, and sometimes miss the end of the keyboard's.
         static var disableAnimations: Bool {

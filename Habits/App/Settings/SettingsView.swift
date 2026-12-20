@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// App-wide settings, opened from the gear on Home. Every change saves at once and applies
 /// without a restart.
@@ -17,6 +18,10 @@ struct SettingsView: View {
 
     @State private var exportFailed = false
     @State private var isImporting = false
+    /// The backup picked to import, shown in a preview until the user chooses Merge or Replace all.
+    @State private var pendingImport: PendingImport?
+    /// Why the picked file can't be imported.
+    @State private var importError: BackupError?
     private let buildInfo = BuildInfo.current()
 
     var body: some View {
@@ -39,11 +44,59 @@ struct SettingsView: View {
                 }
             }
         }
+        .fileImporter(isPresented: $isImporting, allowedContentTypes: [.json]) { result in
+            switch result {
+            case .success(let url): read(url)
+            case .failure: importError = .unreadable
+            }
+        }
+        .sheet(item: $pendingImport) { pending in
+            ImportPreviewSheet(backup: pending.backup, fileName: pending.fileName) { mode in
+                finishImport(pending.backup, mode: mode)
+            }
+        }
+        .alert(
+            "Can't import this file",
+            isPresented: Binding(get: { importError != nil }, set: { if !$0 { importError = nil } }),
+            presenting: importError
+        ) { _ in
+        } message: { error in
+            Text(error.message)
+        }
         .alert("Couldn't export", isPresented: $exportFailed) {
         } message: {
             Text("Nothing was saved. Try again.")
         }
         .accessibilityIdentifier("settings")
+    }
+
+    private func startImport() {
+        #if DEBUG
+            // UI tests can't drive the Files picker, so they import the newest file in Documents.
+            if DebugFlags.importFromDocuments, let url = BackupFile.newest() {
+                read(url)
+                return
+            }
+        #endif
+        isImporting = true
+    }
+
+    /// Reads and checks the picked file. Nothing is written until the user chooses in the preview.
+    private func read(_ url: URL) {
+        let isScoped = url.startAccessingSecurityScopedResource()
+        defer { if isScoped { url.stopAccessingSecurityScopedResource() } }
+        do {
+            let data = try Data(contentsOf: url)
+            pendingImport = PendingImport(backup: try GymBackup.decode(data), fileName: url.lastPathComponent)
+        } catch let error as BackupError {
+            importError = error
+        } catch {
+            importError = .unreadable
+        }
+    }
+
+    private func finishImport(_ backup: GymBackup, mode: ImportMode) {
+        pendingImport = nil
     }
 
     /// Writes the backup to Documents and opens the share sheet. "Last backup" changes only once
@@ -146,7 +199,7 @@ struct SettingsView: View {
                 .accessibilityIdentifier("settings-backup-reminder")
             }
             ListRow("Export backup", icon: "square.and.arrow.up", action: export)
-            ListRow("Import backup", icon: "square.and.arrow.down") { isImporting = true }
+            ListRow("Import backup", icon: "square.and.arrow.down", action: startImport)
             ListRow(
                 "Last backup",
                 value: lastBackup?.formatted(date: .abbreviated, time: .shortened) ?? "Never"
@@ -164,6 +217,13 @@ struct SettingsView: View {
             }
         }
     }
+}
+
+/// A backup file read and checked, waiting for the user to choose how to import it.
+private struct PendingImport: Identifiable {
+    let id = UUID()
+    let backup: GymBackup
+    let fileName: String
 }
 
 #Preview(traits: .sampleData) {
