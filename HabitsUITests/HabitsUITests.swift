@@ -250,7 +250,47 @@ final class HabitsUITests: XCTestCase {
     @MainActor
     func testGoingBackKeepsTheScrollPosition() throws {
         let app = launchGym(seeded: true, extraArguments: ["-debug.sampleSessionCount", "250"])
+        try checkGoingBackKeepsTheScrollPosition(in: app)
+    }
 
+    /// The same when the app opened on Library, as it does if that was the last tab used.
+    @MainActor
+    func testGoingBackKeepsTheScrollPositionAfterOpeningOnLibrary() throws {
+        let app = launchGym(seeded: true, extraArguments: ["-debug.sampleSessionCount", "250"])
+        app.buttons["gym-tab-library"].tap()
+        XCTAssertTrue(app.buttons["gym-tab-library"].isSelected)
+        app.navigationBars["Gym"].buttons.firstMatch.tap()
+        app.buttons["space-gym"].tap()
+        XCTAssertTrue(app.buttons["gym-tab-library"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["gym-tab-library"].isSelected)
+        app.buttons["gym-tab-history"].tap()
+        try checkGoingBackKeepsTheScrollPosition(in: app)
+    }
+
+    @MainActor
+    func testTheLargeTitleShrinksOnTheTabOpenedSecond() throws {
+        // Text this large makes the Library long enough to scroll.
+        let app = launchGym(
+            seeded: true,
+            extraArguments: [
+                "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
+            ])
+        let bar = app.navigationBars["Gym"]
+        for tab in ["library", "history"] {
+            app.buttons["gym-tab-\(tab)"].tap()
+            XCTAssertTrue(app.buttons["gym-tab-\(tab)"].isSelected)
+            let height = bar.frame.height
+            let list = app.descendants(matching: .any)["gym-\(tab)"].firstMatch
+            list.swipeUp()
+            XCTAssertLessThan(bar.frame.height, height, tab)
+            list.swipeDown()
+            list.swipeDown()
+            XCTAssertEqual(bar.frame.height, height, accuracy: 1, tab)
+        }
+    }
+
+    @MainActor
+    private func checkGoingBackKeepsTheScrollPosition(in app: XCUIApplication) throws {
         let history = app.descendants(matching: .any)["gym-history"].firstMatch
         for _ in 0..<3 { history.swipeUp() }
         let rows = app.buttons.matching(labelContaining: "LEGS, ").allElementsBoundByIndex

@@ -25,6 +25,7 @@ struct GymLibraryView: View {
             } else {
                 list(of: templates, canCreate: true)
                     .returnsToTopAfterSearch()
+                    .drivesLargeTitle()
                     // A new list starts at its top.
                     .id(createdCount)
             }
@@ -56,6 +57,7 @@ struct GymLibraryView: View {
             )
         }
         .defaultScrollAnchor(.center, for: .alignment)
+        .drivesLargeTitle()
     }
 
     private func list(of templates: [WorkoutTemplate], canCreate: Bool) -> some View {

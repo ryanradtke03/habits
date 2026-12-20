@@ -21,6 +21,7 @@ struct GymHistoryView: View {
             } else {
                 list(of: (try? store.finishedSessions()) ?? [], inProgress: try? store.inProgressSession())
                     .returnsToTopAfterSearch()
+                    .drivesLargeTitle()
             }
         }
         .searchResults(for: search) { search in
@@ -51,6 +52,7 @@ struct GymHistoryView: View {
             )
         }
         .defaultScrollAnchor(.center, for: .alignment)
+        .drivesLargeTitle()
     }
 
     /// A `List` rather than `GroupedSection`s, because only a `List` has swipe actions. Styled to
