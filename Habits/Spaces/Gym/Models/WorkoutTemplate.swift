@@ -1,13 +1,15 @@
 import Foundation
 import SwiftData
 
-extension GymSchemaV1 {
+extension GymSchemaV2 {
     /// A reusable workout plan, such as "CHEST and TRI".
     ///
     /// Deleting a template deletes its groups and exercises, but sessions started from it
     /// keep their own copies and only lose the link back (`Session.template` becomes nil).
     @Model
     final class WorkoutTemplate {
+        /// Stable ID that backups use to tell records apart (8.2).
+        var uuid: UUID = UUID()
         var title: String
         var createdAt: Date
         var lastUsedAt: Date?
@@ -33,6 +35,8 @@ extension GymSchemaV1 {
     /// A block of exercises inside a template, such as "Warm-up" or a superset.
     @Model
     final class TemplateGroup {
+        /// Stable ID that backups use to tell records apart (8.2).
+        var uuid: UUID = UUID()
         var title: String
         var note: String
         var order: Int
@@ -56,6 +60,8 @@ extension GymSchemaV1 {
     /// One exercise in a template group with its goal: sets × reps @ weight.
     @Model
     final class TemplateExercise {
+        /// Stable ID that backups use to tell records apart (8.2).
+        var uuid: UUID = UUID()
         var goalSets: Int
         var goalReps: Int
         var goalWeight: Double?

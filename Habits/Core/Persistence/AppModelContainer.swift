@@ -7,7 +7,7 @@ import SwiftData
 /// `inMemory()`, which starts empty and disappears when the process ends.
 enum AppModelContainer {
     static var schema: Schema {
-        Schema(versionedSchema: GymSchemaV1.self)
+        Schema(versionedSchema: GymSchemaV2.self)
     }
 
     /// The on-disk store used by the running app. Tests pass `url` to use a store of their own.
