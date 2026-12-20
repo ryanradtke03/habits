@@ -31,6 +31,20 @@ extension GymStore {
             isBodyweight: exercise.isBodyweight, note: note.trimmed, at: date)
     }
 
+    /// Changes a logged set's reps and weight. A bodyweight set keeps no weight, and 0 pounds means
+    /// none.
+    func update(_ set: SetEntry, reps: Int, weight: Double?) throws {
+        set.reps = reps
+        set.weight = set.isBodyweight ? nil : Self.storedWeight(weight)
+        try saveOrRollBack()
+    }
+
+    /// Deletes a logged set. The sets after it move up a number.
+    func delete(_ set: SetEntry) throws {
+        context.delete(set)
+        try saveOrRollBack()
+    }
+
     /// Saves a note on a workout, group, exercise or set, without the spaces around it.
     ///
     /// Called as the note is typed. No list shows notes, so only views that read `noteRevision` update.

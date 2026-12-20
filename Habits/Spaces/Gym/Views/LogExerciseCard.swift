@@ -9,8 +9,11 @@ struct LogExerciseActions {
     var log: (Int, Double?, String) -> Void
     /// Opens a logged set to change it, or closes it with nil.
     var openSet: (PersistentIdentifier?) -> Void
+    /// Saves a set's reps and weight.
+    var setValues: (PersistentIdentifier, Int, Double?) -> Void
     /// Saves a set's note as it is typed.
     var setNote: (PersistentIdentifier, String) -> Void
+    var deleteSet: (PersistentIdentifier) -> Void
 }
 
 /// One exercise while working out: its name, goal, note and how many sets are done. Tapping it
@@ -24,6 +27,8 @@ struct LogExerciseCard: View {
     let actions: LogExerciseActions
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// The set whose Delete button is showing after a swipe.
+    @State private var swipedSet: PersistentIdentifier?
 
     private var isExpanded: Bool { prefill != nil }
 
@@ -37,6 +42,10 @@ struct LogExerciseCard: View {
                         SetEditor(number: index + 1, set: set, actions: actions)
                     } else {
                         LoggedSetRow(number: index + 1, set: set) { actions.openSet(set.id) }
+                            .swipeToRemove("set \(index + 1)", id: set.id, openRow: $swipedSet) {
+                                actions.deleteSet(set.id)
+                            }
+                            .accessibilityAction(named: "Delete") { actions.deleteSet(set.id) }
                     }
                 }
                 // One set at a time is changed, so there is only one set of steppers.
@@ -109,38 +118,61 @@ struct LogExerciseCard: View {
     }
 }
 
-/// A logged set opened for changes. Every change saves as it is made.
+/// A logged set opened for changes: reps, weight and note. Every change saves as it is made.
 private struct SetEditor: View {
     let number: Int
     let set: SessionDetail.LoggedSet
     let actions: LogExerciseActions
 
+    @State private var reps: Int
+    @State private var weight: Double?
     @State private var note: String
 
     init(number: Int, set: SessionDetail.LoggedSet, actions: LogExerciseActions) {
         self.number = number
         self.set = set
         self.actions = actions
+        _reps = State(initialValue: set.reps)
+        _weight = State(initialValue: set.weight)
         _note = State(initialValue: set.note)
+    }
+
+    private var title: some View {
+        Text("Set \(number) · \(set.text)")
+            .font(Font.ds.headline)
+            .foregroundStyle(Color.ds.text)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var time: some View {
+        Text(set.timeText)
+            .font(Font.ds.subheadline.monospacedDigit())
+            .foregroundStyle(Color.ds.textSecondary)
+            .lineLimit(1)
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.sm) {
-            HStack(spacing: Spacing.md) {
-                Text("Set \(number) · \(set.text)")
-                    .font(Font.ds.headline)
-                    .foregroundStyle(Color.ds.text)
-                Text(set.timeText)
-                    .font(Font.ds.subheadline.monospacedDigit())
-                    .foregroundStyle(Color.ds.textSecondary)
-                    .frame(maxWidth: .infinity, alignment: .trailing)
+            // The time goes under the title when they don't fit side by side.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Spacing.md) {
+                    title
+                    time.frame(maxWidth: .infinity, alignment: .trailing)
+                }
+                VStack(alignment: .leading, spacing: Spacing.xs) {
+                    title
+                    time
+                }
             }
-            LineNoteField("Note for set \(number)", text: $note, startsFocused: true)
+            SetValueSteppers(name: "Set \(number)", reps: $reps, weight: $weight, isBodyweight: set.isBodyweight)
+            LineNoteField("Note for set \(number)", text: $note)
             PillButton("Done") { actions.openSet(nil) }
                 .accessibilityLabel("Done with set \(number)")
         }
         .padding(.horizontal, Spacing.xl)
         .padding(.vertical, Spacing.md)
+        .onChange(of: reps) { actions.setValues(set.id, reps, weight) }
+        .onChange(of: weight) { actions.setValues(set.id, reps, weight) }
         .onChange(of: note) { actions.setNote(set.id, note) }
     }
 }

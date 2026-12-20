@@ -86,9 +86,20 @@ struct SessionLogView: View {
             toggle: { toggle(id) },
             log: { reps, weight, note in log(reps, weight, note, on: id) },
             openSet: { set in withMotion(.standard, reduceMotion: reduceMotion) { openSet = set } },
+            setValues: { set, reps, weight in
+                guard let set: SetEntry = store.model(set) else { return }
+                save { try store.update(set, reps: reps, weight: weight) }
+            },
             setNote: { set, note in
                 guard let set: SetEntry = store.model(set) else { return }
                 save { try store.setNote(note, on: set) }
+            },
+            deleteSet: { id in
+                guard let set: SetEntry = store.model(id) else { return }
+                save {
+                    try withMotion(.standard, reduceMotion: reduceMotion) { try store.delete(set) }
+                    if openSet == id { openSet = nil }
+                }
             }
         )
     }
