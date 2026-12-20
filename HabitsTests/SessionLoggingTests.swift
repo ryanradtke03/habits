@@ -106,6 +106,15 @@ struct SessionLoggingTests {
         #expect(detail.groups[0].exercises[0].sets[0].note == "Elbows in")
     }
 
+    @Test func theWorkoutNoteKeepsItsLinesAndSavesAsItIsTyped() throws {
+        for typed in ["G", "Good", "Good\n", "Good\nsleep "] {
+            try store.setNote(typed, on: session)
+            #expect(!context.hasChanges)
+        }
+        #expect(session.note == "Good\nsleep")
+        #expect(SessionDetail(session).note == "Good\nsleep")
+    }
+
     @Test func notesNeverChangeTheTemplate() throws {
         try store.setNote("Changed", on: try #require(try exercise("Bench Press").group))
         #expect(session.template?.orderedGroups.map(\.note) == ["Slow", ""])

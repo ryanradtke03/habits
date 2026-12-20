@@ -1398,6 +1398,24 @@ final class HabitsUITests: XCTestCase {
         XCTAssertLessThan(triceps.frame.minY, chest.frame.minY)
     }
 
+    @MainActor
+    func testTheWorkoutNoteSavesAsItIsTyped() throws {
+        let app = resumeSampleWorkout()
+        let note = app.textViews["Workout note"].exists ? app.textViews["Workout note"] : app.textFields["Workout note"]
+        for _ in 0..<8 where !note.isHittable { app.swipeUp() }
+        note.tap()
+        XCTAssertTrue(hasFocus(note))
+        app.typeText("Good sleep\nShoulder fine")
+        app.buttons["Hide keyboard"].tap()
+
+        // Leaving and coming back shows it, without anything else saving it.
+        app.navigationBars.buttons.firstMatch.tap()
+        app.buttons["Resume"].tap()
+        XCTAssertTrue(app.navigationBars["CHEST and TRI"].waitForExistence(timeout: 5))
+        for _ in 0..<8 where !note.isHittable { app.swipeUp() }
+        XCTAssertEqual(note.value as? String, "Good sleep\nShoulder fine")
+    }
+
     /// Taps a button once it stops moving. Opening an exercise scrolls it into view.
     @MainActor
     private func tapWhenSettled(_ button: XCUIElement) {

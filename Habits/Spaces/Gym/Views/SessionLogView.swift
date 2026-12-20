@@ -47,6 +47,8 @@ struct SessionLogView: View {
                         .id(exercise.id)
                     }
                 }
+                WorkoutNoteSection(note: detail.note) { note in save { try store.setNote(note, on: session) } }
+                    .padding(.top, Spacing.lg)
             }
             .scrollTargetLayout()
             .padding(Spacing.lg)
@@ -211,6 +213,30 @@ private struct ElapsedTime: View {
             .dsGlass(interactive: false)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("gym-session-timer")
+    }
+}
+
+/// The note for the whole workout, under its last exercise. It saves as it is typed.
+private struct WorkoutNoteSection: View {
+    /// What is saved now.
+    let note: String
+    let onSave: (String) -> Void
+
+    /// Exactly what was typed. What is saved has no spaces or lines around it.
+    @State private var text: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.sm) {
+            SectionHeader("Workout note")
+            NoteField(
+                "Workout note",
+                text: Binding {
+                    text ?? note
+                } set: {
+                    text = $0
+                    onSave($0)
+                })
+        }
     }
 }
 
