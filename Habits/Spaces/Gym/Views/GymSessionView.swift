@@ -6,16 +6,27 @@ struct GymSessionView: View {
     let sessionID: UUID
 
     @Environment(GymStore.self) private var store
-    /// The workout just finished here.
+    @Environment(\.dismiss) private var dismiss
+    @AppStorage(GymTab.storageKey) private var gymTab = GymTab.initial
+
+    /// The workout just finished here, while its summary is open.
     @State private var finished: Session?
 
     var body: some View {
         if let session = try? store.session(id: sessionID) {
             Group {
                 switch session.status {
+                // The summary is shown here: once finished, this screen shows the finished workout.
                 case .inProgress: SessionLogView(session: session) { finished = session }
                 case .finished: SessionDetailView(session: session)
                 }
+            }
+            .sheet(item: $finished) {
+                // Back to History, where the workout is now the newest row.
+                gymTab = .history
+                dismiss()
+            } content: { session in
+                WorkoutSummarySheet(session: session)
             }
             .dsHaptic(.finish, when: finished != nil)
         } else {

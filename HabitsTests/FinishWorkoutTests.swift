@@ -4,7 +4,7 @@ import Testing
 
 @testable import Habits
 
-/// Finishing a workout.
+/// Finishing a workout and its summary.
 @MainActor
 struct FinishWorkoutTests {
     let context: ModelContext
@@ -57,5 +57,23 @@ struct FinishWorkoutTests {
         #expect(session.finishedAt == end)
         #expect(try store.inProgressSession() == nil)
         #expect(try store.finishedSessions().first == session)
+    }
+
+    @Test func theSummaryHasTheTotalsAndEachExerciseAgainstItsGoal() throws {
+        let bench = try exercise("Bench Press")
+        for (minute, weight) in [(1, 185.0), (2, 195), (3, 190), (4, 185)] {
+            try store.logNextSet(on: bench, reps: 8, weight: weight, at: start.addingTimeInterval(Double(minute) * 60))
+        }
+        try store.logNextSet(on: try exercise("Dips"), reps: 12, weight: nil)
+        try store.finish(session, at: start.addingTimeInterval(65 * 60))
+
+        let summary = WorkoutSummary(SessionDetail(session))
+        #expect(summary.duration == SessionHistory.duration(from: start, to: start.addingTimeInterval(65 * 60)))
+        #expect(summary.exercisesText == "1 of 3")
+        #expect(summary.totalSets == 5)
+        #expect(summary.totalReps == 44)
+        #expect(summary.exercises.map(\.name) == ["Bench Press", "Cable Fly", "Dips"])
+        #expect(summary.exercises.map(\.totals.setsText) == ["4/4", "0/3", "1/3"])
+        #expect(summary.exercises.map(\.totals.topWeightText) == ["195 lb", "–", "BW"])
     }
 }
