@@ -1,0 +1,84 @@
+import Foundation
+import SwiftData
+import Testing
+
+@testable import Habits
+
+/// What changes on a workout while it is being logged.
+@MainActor
+struct SessionLoggingTests {
+    let context: ModelContext
+    let store: GymStore
+    let session: Session
+    private let start = Date(timeIntervalSince1970: 1_000_000)
+
+    /// PUSH. CHEST: Bench Press 4 × 8 @ 185, Cable Fly 3 × 12 @ 30. TRI: Dips 3 × 10 @ BW.
+    init() throws {
+        context = ModelContext(try AppModelContainer.inMemory())
+        store = GymStore(context: context)
+        let template = WorkoutTemplate(title: "PUSH")
+        context.insert(template)
+        let chest = TemplateGroup(title: "CHEST", note: "Slow", order: 0)
+        let tri = TemplateGroup(title: "TRI", order: 1)
+        template.groups = [chest, tri]
+        chest.exercises = [
+            TemplateExercise(
+                exerciseDef: ExerciseDef(movement: "Bench Press"), goalSets: 4, goalReps: 8, goalWeight: 185, order: 0),
+            TemplateExercise(
+                exerciseDef: ExerciseDef(movement: "Cable Fly"), goalSets: 3, goalReps: 12, goalWeight: 30, order: 1),
+        ]
+        tri.exercises = [
+            TemplateExercise(
+                exerciseDef: ExerciseDef(movement: "Dips"), goalSets: 3, goalReps: 10, isBodyweight: true, order: 0)
+        ]
+        try store.save()
+        session = try store.startSession(from: template, at: start)
+    }
+
+    private func exercise(_ movement: String) throws -> SessionExercise {
+        try #require(session.groups.flatMap(\.exercises).first { $0.exerciseDef?.movement == movement })
+    }
+
+    private func log(_ count: Int, on exercise: SessionExercise) throws {
+        for number in 1...count {
+            try store.logNextSet(
+                on: exercise, reps: 10 - number, weight: 180, at: start.addingTimeInterval(Double(number) * 60))
+        }
+    }
+
+    // MARK: - Logging
+
+    @Test func loggingASetSavesItAndUpdatesTheTotals() throws {
+        let bench = try exercise("Bench Press")
+        try store.logNextSet(on: bench, reps: 8, weight: 185, at: start.addingTimeInterval(60))
+        try store.logNextSet(on: bench, reps: 6, weight: 190, at: start.addingTimeInterval(120))
+
+        let detail = SessionDetail.Exercise(bench)
+        #expect(detail.sets.map(\.text) == ["8 × 185 lb", "6 × 190 lb"])
+        #expect(detail.sets.map(\.loggedAt) == [60, 120].map { start.addingTimeInterval($0) })
+        let totals = ExerciseTotals(detail)
+        #expect(totals.progressText == "2 of 4 sets")
+        #expect(totals.totalReps == 14)
+        #expect(totals.topWeight == 190)
+        #expect(!context.hasChanges)
+    }
+
+    @Test func loggingPastTheGoalIsAllowed() throws {
+        let fly = try exercise("Cable Fly")
+        try log(4, on: fly)
+        #expect(ExerciseTotals(SessionDetail.Exercise(fly)).progressText == "4 of 3 sets")
+        #expect(SetPrefill(for: fly).source == .previousSet(4))
+    }
+
+    @Test func bodyweightSetsNeverHaveAWeight() throws {
+        let set = try store.logNextSet(on: try exercise("Dips"), reps: 10, weight: 45)
+        #expect(set.isBodyweight)
+        #expect(set.weight == nil)
+    }
+
+    @Test func zeroPoundsMeansNoWeight() throws {
+        let set = try store.logNextSet(on: try exercise("Cable Fly"), reps: 10, weight: 0)
+        #expect(set.weight == nil)
+        #expect(!set.isBodyweight)
+    }
+}

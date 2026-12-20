@@ -1251,6 +1251,83 @@ final class HabitsUITests: XCTestCase {
         }
     }
 
+    // MARK: - Logging a workout
+
+    /// Opens the sample workout in progress: CHEST and TRI, with 2 of 4 bench press sets logged.
+    @MainActor
+    private func resumeSampleWorkout() -> XCUIApplication {
+        let app = launchGym(seeded: true)
+        app.buttons["Resume"].tap()
+        XCTAssertTrue(app.navigationBars["CHEST and TRI"].waitForExistence(timeout: 5))
+        return app
+    }
+
+    @MainActor
+    func testTheSessionScreenShowsThePlanAndLeavingKeepsItInProgress() throws {
+        let app = resumeSampleWorkout()
+
+        XCTAssertTrue(app.descendants(matching: .any)["gym-session-timer"].firstMatch.exists)
+        XCTAssertTrue(app.buttons["Finish"].isHittable)
+        for text in ["Superset", "Bench Press, Goal 4 × 8 · 185 lb, 2 of 4 sets", "Goal 3 × 10 · 60 lb, 0 of 3 sets"] {
+            XCTAssertTrue(element(app, labelContaining: text).exists, text)
+        }
+
+        // Finish asks first.
+        app.buttons["Finish"].tap()
+        XCTAssertTrue(app.buttons["Finish workout"].waitForExistence(timeout: 5))
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)).tap()
+        XCTAssertTrue(app.buttons["Finish workout"].waitForNonExistence(timeout: 5))
+
+        app.navigationBars["CHEST and TRI"].buttons.firstMatch.tap()
+        XCTAssertTrue(app.buttons["Resume"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testExpandingAnExerciseAndLoggingSets() throws {
+        let app = resumeSampleWorkout()
+        let reps = app.textFields["Next set reps"]
+        let weight = app.textFields["Next set weight in pounds"]
+
+        // Filled in from the last set, so one tap logs it.
+        app.buttons["Add set to Bench Press"].tap()
+        XCTAssertTrue(app.staticTexts["From set 2"].waitForExistence(timeout: 5))
+        XCTAssertEqual(reps.value as? String, "8")
+        XCTAssertEqual(weight.value as? String, "185")
+        app.buttons["Log set 3"].tap()
+        XCTAssertTrue(app.staticTexts["From set 3"].waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, labelContaining: "Set 3, 8 reps at 185 pounds").exists)
+        XCTAssertTrue(element(app, labelContaining: "3 of 4 sets, 24 total reps").exists)
+
+        // Steps of 1 and 5, and any weight can be typed.
+        app.buttons["Decrease next set reps"].tap()
+        app.buttons["Increase next set weight in pounds"].tap()
+        XCTAssertEqual(reps.value as? String, "7")
+        XCTAssertEqual(weight.value as? String, "190")
+        weight.tap()
+        app.typeText("192.5")
+        // The number pad doesn't cover the button.
+        XCTAssertTrue(
+            waitUntil { app.buttons["Log set 4"].frame.maxY < app.keyboards.firstMatch.frame.minY })
+        app.buttons["Log set 4"].tap()
+        XCTAssertTrue(element(app, labelContaining: "Set 4, 7 reps at 192.5 pounds").waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, labelContaining: "top weight 192.5 pounds").exists)
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+
+        // Past the goal.
+        app.buttons["Log set 5"].tap()
+        XCTAssertTrue(element(app, labelContaining: "5 of 4 sets").waitForExistence(timeout: 5))
+
+        // Another exercise takes over. It has no set yet today, so it starts from last time.
+        app.buttons["Add set to Dips"].tap()
+        XCTAssertTrue(app.staticTexts["From last time"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Log set 6"].exists)
+        XCTAssertFalse(weight.exists)
+        XCTAssertTrue(app.staticTexts["Bodyweight"].exists)
+        XCTAssertTrue(waitUntil { app.buttons["Log set 1"].isHittable })
+        app.buttons["Log set 1"].tap()
+        XCTAssertTrue(element(app, labelContaining: "reps, bodyweight").waitForExistence(timeout: 5))
+    }
+
     /// Seeds sample data (only into an empty store) and opens the in-progress session by link.
     @MainActor
     func testSessionDeepLinkOpensThatSession() throws {

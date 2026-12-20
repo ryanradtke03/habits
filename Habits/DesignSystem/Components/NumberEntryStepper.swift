@@ -11,6 +11,7 @@ struct NumberEntryStepper: View {
     private let step: Double
     private let typedStep: Double
     private let range: ClosedRange<Double>
+    @Environment(\.isOpeningNumberPad) private var isOpeningNumberPad
 
     /// Only what is being typed now. The value itself is the field's prompt, so a tap starts a new
     /// number instead of editing the old one digit by digit.
@@ -107,6 +108,7 @@ struct NumberEntryStepper: View {
         .onChange(of: isFocused) {
             typed = ""
             valueBeforeTyping = value
+            if isFocused { isOpeningNumberPad?.wrappedValue = true }
         }
         .onChange(of: typed) {
             guard isFocused else { return }
@@ -143,6 +145,12 @@ struct NumberEntryStepper: View {
     private static func format(_ number: Double) -> String {
         number.formatted(.number.precision(.fractionLength(0...2)))
     }
+}
+
+extension EnvironmentValues {
+    /// Set to true when the number pad is about to open for a `NumberEntryStepper`, so a screen can
+    /// keep what comes after it in view.
+    @Entry var isOpeningNumberPad: Binding<Bool>?
 }
 
 #Preview {

@@ -221,22 +221,6 @@ final class GymStore {
         return session
     }
 
-    /// Records one set on an exercise in an in-progress session.
-    @discardableResult
-    func logSet(
-        on exercise: SessionExercise,
-        reps: Int,
-        weight: Double?,
-        isBodyweight: Bool = false,
-        note: String = "",
-        at date: Date = .now
-    ) throws -> SetEntry {
-        let entry = SetEntry(reps: reps, weight: weight, isBodyweight: isBodyweight, loggedAt: date, note: note)
-        exercise.sets.append(entry)
-        try save()
-        return entry
-    }
-
     /// Marks a session finished. Finishing an already-finished session keeps its original time.
     func finish(_ session: Session, at date: Date = .now) throws {
         guard session.status == .inProgress else { return }
@@ -277,7 +261,8 @@ final class GymStore {
         try saveOrRollBack()
     }
 
-    private func saveOrRollBack() throws {
+    /// Saves, or puts everything back to how it was and throws the error.
+    func saveOrRollBack() throws {
         do {
             try save()
         } catch {

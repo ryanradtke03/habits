@@ -8,6 +8,8 @@ struct LogExerciseCard: View {
     let prefill: SetPrefill?
     /// Expands or collapses it. "Add Set" on a collapsed exercise does the same.
     let onToggle: () -> Void
+    /// Logs the next set with these reps and weight.
+    let onLog: (Int, Double?) -> Void
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -21,7 +23,9 @@ struct LogExerciseCard: View {
                 ForEach(Array(exercise.sets.enumerated()), id: \.element.id) { index, set in
                     LoggedSetRow(number: index + 1, set: set)
                 }
-                SetEntryRow(prefill: prefill, isBodyweight: exercise.isBodyweight)
+                SetEntryRow(
+                    number: exercise.sets.count + 1, prefill: prefill, isBodyweight: exercise.isBodyweight, onLog: onLog
+                )
             }
         }
     }

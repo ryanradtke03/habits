@@ -14,6 +14,10 @@ struct SessionLogView: View {
     /// The one exercise that is open.
     @State private var expanded: PersistentIdentifier?
     @State private var scrollPosition = ScrollPosition(idType: PersistentIdentifier.self)
+    /// The number pad is opening for the next set's reps or weight.
+    @State private var isOpeningNumberPad = false
+    /// Goes up with every set logged, for the haptic.
+    @State private var loggedCount = 0
     @State private var isConfirmingFinish = false
     @State private var saveFailed = false
 
@@ -28,6 +32,8 @@ struct SessionLogView: View {
                     ForEach(group.exercises) { exercise in
                         LogExerciseCard(exercise: exercise, prefill: prefill(for: exercise.id)) {
                             toggle(exercise.id)
+                        } onLog: { reps, weight in
+                            log(reps, weight, on: exercise.id)
                         }
                         .id(exercise.id)
                     }
@@ -38,14 +44,27 @@ struct SessionLogView: View {
         }
         .scrollPosition($scrollPosition)
         .scrollDismissesKeyboard(.interactively)
+        .environment(\.isOpeningNumberPad, $isOpeningNumberPad)
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
+            guard isOpeningNumberPad else { return }
+            isOpeningNumberPad = false
+            showLogButton()
+        }
         .scrollEdgeEffectStyle(.soft, for: .vertical)
         .background(Color.ds.bg)
         .navigationTitle(detail.title)
-        .navigationSubtitle(detail.startText)
         .toolbar {
+            // Not `navigationSubtitle`, which would also show it under the clock.
+            ToolbarItem(placement: .largeSubtitle) {
+                Text(detail.startText)
+                    .font(Font.ds.subheadline)
+                    .foregroundStyle(Color.ds.textSecondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
             ToolbarItem(placement: .principal) { ElapsedTime(since: detail.startedAt) }
             ToolbarItem(placement: .primaryAction) { finishButton }
         }
+        .dsHaptic(.setLogged, trigger: loggedCount)
         .alert("Couldn't save that", isPresented: $saveFailed) {
         } message: {
             Text("Nothing already logged was lost. Try again.")
@@ -58,7 +77,7 @@ struct SessionLogView: View {
     }
 
     private func prefill(for id: PersistentIdentifier) -> SetPrefill? {
-        id == expanded ? model(id).map(SetPrefill.init) : nil
+        id == expanded ? model(id).map { SetPrefill(for: $0) } : nil
     }
 
     /// Opens an exercise and closes the one that was open, or closes it if it is the open one.
@@ -68,6 +87,29 @@ struct SessionLogView: View {
             // Closing one above moves the rest up, so make sure the open one is on screen.
             if expanded != nil { scrollPosition.scrollTo(id: id) }
         }
+    }
+
+    /// Scrolls the end of the open exercise, where the Log button is, above the number pad.
+    private func showLogButton() {
+        guard let expanded else { return }
+        withMotion(.standard, reduceMotion: reduceMotion) {
+            scrollPosition.scrollTo(id: expanded, anchor: .bottom)
+        }
+    }
+
+    private func log(_ reps: Int, _ weight: Double?, on id: PersistentIdentifier) {
+        guard let exercise = model(id) else { return }
+        save {
+            try withMotion(.bounce, reduceMotion: reduceMotion) {
+                _ = try store.logNextSet(on: exercise, reps: reps, weight: weight)
+            }
+            loggedCount += 1
+            closeKeyboard()
+        }
+    }
+
+    private func closeKeyboard() {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
     }
 
     private var finishButton: some View {

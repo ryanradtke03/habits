@@ -1,16 +1,23 @@
 import SwiftUI
 
-/// The row that logs the next set of an exercise, filled in with the most likely values.
+/// The row that logs the next set of an exercise, filled in with the most likely values: when they
+/// are right, logging takes one tap.
 struct SetEntryRow: View {
+    /// The number the set will get.
+    let number: Int
     let prefill: SetPrefill
     let isBodyweight: Bool
+    /// Logs a set with these reps and weight.
+    let onLog: (Int, Double?) -> Void
 
     @State private var reps: Int
     @State private var weight: Double?
 
-    init(prefill: SetPrefill, isBodyweight: Bool) {
+    init(number: Int, prefill: SetPrefill, isBodyweight: Bool, onLog: @escaping (Int, Double?) -> Void) {
+        self.number = number
         self.prefill = prefill
         self.isBodyweight = isBodyweight
+        self.onLog = onLog
         _reps = State(initialValue: prefill.reps)
         _weight = State(initialValue: prefill.weight)
     }
@@ -21,6 +28,12 @@ struct SetEntryRow: View {
                 .font(Font.ds.footnote)
                 .foregroundStyle(Color.ds.textSecondary)
             SetValueSteppers(name: "Next set", reps: $reps, weight: $weight, isBodyweight: isBodyweight)
+            PillButton("Log set \(number)", systemImage: "checkmark") { onLog(reps, weight) }
+        }
+        .onChange(of: prefill) {
+            // A set was logged or deleted.
+            reps = prefill.reps
+            weight = prefill.weight
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, Spacing.xl)
