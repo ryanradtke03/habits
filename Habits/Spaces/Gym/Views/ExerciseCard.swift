@@ -123,30 +123,20 @@ private struct SetEditRow: View {
     }
 
     @ViewBuilder private var steppers: some View {
-        labeled("Reps") {
+        LabeledControl("Reps") {
             ValueStepper("Set \(number) reps", value: $set.reps, range: 1...999)
         }
         if set.isBodyweight {
-            labeled("Weight") {
+            LabeledControl("Weight") {
                 Text(WeightText.bodyweight)
                     .font(Font.ds.headline)
                     .foregroundStyle(Color.ds.textSecondary)
                     .frame(minHeight: Spacing.minTapTarget)
             }
         } else {
-            labeled("Weight (lb)") {
+            LabeledControl("Weight (lb)") {
                 ValueStepper("Set \(number) weight in pounds", value: $set.weightOrZero)
             }
-        }
-    }
-
-    private func labeled(_ label: String, @ViewBuilder content: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: Spacing.xs) {
-            Text(label)
-                .font(Font.ds.caption)
-                .foregroundStyle(Color.ds.textSecondary)
-                .accessibilityHidden(true)
-            content()
         }
     }
 }

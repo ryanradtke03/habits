@@ -3,11 +3,13 @@ import SwiftUI
 /// A − value + stepper whose number can also be typed: tap it to open the number pad. For values
 /// that can be far apart, such as a weight. `ValueStepper` is the one without typing.
 ///
-/// Typed numbers move to the nearest step within the range. Holding − or + keeps stepping.
+/// Typed numbers move to the nearest step within the range, or to the nearest `typedStep` when that
+/// is finer: − and + can go by 5 while 62.5 can still be typed. Holding − or + keeps stepping.
 struct NumberEntryStepper: View {
     private let label: String
     @Binding private var value: Double?
     private let step: Double
+    private let typedStep: Double
     private let range: ClosedRange<Double>
 
     /// Only what is being typed now. The value itself is the field's prompt, so a tap starts a new
@@ -23,12 +25,16 @@ struct NumberEntryStepper: View {
     ///   - label: What the number is, e.g. "Weight in pounds". Read by VoiceOver.
     ///   - value: The number, or nil while there is none. Then it shows a dash, and + starts from
     ///     the lowest value.
-    ///   - step: How far one tap moves the number. Typed numbers are rounded to it.
+    ///   - step: How far one tap moves the number.
+    ///   - typedStep: What typed numbers are rounded to. Leave it out to round them to `step`.
     ///   - range: The allowed numbers.
-    init(_ label: String, value: Binding<Double?>, step: Double, range: ClosedRange<Double>) {
+    init(
+        _ label: String, value: Binding<Double?>, step: Double, typedStep: Double? = nil, range: ClosedRange<Double>
+    ) {
         self.label = label
         self._value = value
         self.step = step
+        self.typedStep = typedStep ?? step
         self.range = range
     }
 
@@ -73,8 +79,8 @@ struct NumberEntryStepper: View {
     private var field: some View {
         // As wide as the longest number, so the buttons don't move under the finger.
         Text(
-            Self.format(range.upperBound - step).count > Self.format(range.upperBound).count
-                ? Self.format(range.upperBound - step) : Self.format(range.upperBound)
+            Self.format(range.upperBound - typedStep).count > Self.format(range.upperBound).count
+                ? Self.format(range.upperBound - typedStep) : Self.format(range.upperBound)
         )
         .hidden()
         .accessibilityHidden(true)
@@ -88,7 +94,7 @@ struct NumberEntryStepper: View {
                 prompt: Text(text).foregroundStyle(isFocused ? Color.ds.textSecondary : Color.ds.text)
             )
             .focused($isFocused)
-            .keyboardType(step.rounded() == step ? .numberPad : .decimalPad)
+            .keyboardType(typedStep.rounded() == typedStep ? .numberPad : .decimalPad)
             .multilineTextAlignment(.center)
             .foregroundStyle(Color.ds.text)
             .frame(maxHeight: .infinity)
@@ -107,7 +113,7 @@ struct NumberEntryStepper: View {
             if typed.isEmpty {
                 value = valueBeforeTyping
             } else if let number = try? Double(typed, format: .number) {
-                value = StepperMath.snap(number, to: step, in: range)
+                value = StepperMath.snap(number, to: typedStep, in: range)
             }
         }
     }
