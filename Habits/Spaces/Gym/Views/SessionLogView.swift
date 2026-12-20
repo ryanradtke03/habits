@@ -21,6 +21,10 @@ struct SessionLogView: View {
     /// Goes up with every set logged, for the haptic.
     @State private var loggedCount = 0
     @State private var isConfirmingFinish = false
+    /// The exercise picker is open for this group.
+    @State private var addingTo: AddExerciseTarget?
+    @State private var isNamingGroup = false
+    @State private var isKeyboardUp = false
     @State private var saveFailed = false
 
     var body: some View {
@@ -54,7 +58,25 @@ struct SessionLogView: View {
             isOpeningNumberPad = false
             showLogButton()
         }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+            isKeyboardUp = true
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+            isKeyboardUp = false
+        }
         .scrollEdgeEffectStyle(.soft, for: .vertical)
+        .safeAreaBar(edge: .bottom) {
+            SessionPlanBar(
+                groups: detail.groups, isKeyboardUp: isKeyboardUp,
+                onAdd: { addingTo = $0 }, onNewGroup: { isNamingGroup = true }, onEditPlan: nil
+            )
+        }
+        .modifier(
+            AddExerciseFlow(session: session, target: $addingTo, isNamingGroup: $isNamingGroup) { added in
+                expanded = nil
+                toggle(added)
+            }
+        )
         .background(Color.ds.bg)
         .navigationTitle(detail.title)
         .toolbar {

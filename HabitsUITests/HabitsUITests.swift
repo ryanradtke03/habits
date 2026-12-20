@@ -1328,6 +1328,44 @@ final class HabitsUITests: XCTestCase {
         XCTAssertTrue(element(app, labelContaining: "reps, bodyweight").waitForExistence(timeout: 5))
     }
 
+    @MainActor
+    func testAddingExercisesToAGroupOrANewGroup() throws {
+        let app = resumeSampleWorkout()
+
+        // To a group: the goal starts from the last time.
+        app.buttons["Add Exercise"].tap()
+        app.buttons["Triceps"].tap()
+        app.buttons["Squat"].tap()
+        XCTAssertTrue(app.staticTexts["Goal"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.textFields["Sets"].value as? String, "5")
+        XCTAssertEqual(app.textFields["Weight in pounds"].value as? String, "225")
+        app.buttons["Done"].tap()
+        XCTAssertTrue(app.buttons["Log set 1"].waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, labelContaining: "Squat, Goal 5 × 5 · 225 lb").exists)
+
+        // To a new group, named first.
+        app.buttons["Add Exercise"].tap()
+        app.buttons["New group…"].tap()
+        XCTAssertFalse(app.alerts.buttons["Next"].isEnabled)
+        app.alerts.textFields.firstMatch.typeText("Core")
+        app.alerts.buttons["Next"].tap()
+        app.buttons["Face Pull"].tap()
+        XCTAssertTrue(app.staticTexts["Goal"].waitForExistence(timeout: 5))
+        app.buttons["Done"].tap()
+        XCTAssertTrue(app.buttons["Log set 1"].waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, labelContaining: "Face Pull, Goal 3 × 15 · 40 lb").exists)
+        XCTAssertTrue(app.staticTexts["Core"].exists)
+
+        // Cancelling the goal adds nothing.
+        app.buttons["Add Exercise"].tap()
+        app.buttons["Core"].tap()
+        app.buttons["Squat"].tap()
+        XCTAssertTrue(app.staticTexts["Goal"].waitForExistence(timeout: 5))
+        app.buttons["Cancel"].tap()
+        XCTAssertTrue(waitUntil { !app.staticTexts["Goal"].exists })
+        XCTAssertEqual(app.buttons.matching(labelContaining: "Squat, Goal").count, 1)
+    }
+
     /// Taps a button once it stops moving. Opening an exercise scrolls it into view.
     @MainActor
     private func tapWhenSettled(_ button: XCUIElement) {
