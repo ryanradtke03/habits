@@ -1366,6 +1366,38 @@ final class HabitsUITests: XCTestCase {
         XCTAssertEqual(app.buttons.matching(labelContaining: "Squat, Goal").count, 1)
     }
 
+    @MainActor
+    func testReorderingAndRemovingDuringAWorkout() throws {
+        let app = resumeSampleWorkout()
+        app.buttons["Edit plan"].tap()
+        XCTAssertTrue(app.navigationBars["Edit plan"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.textFields["template-title"].exists)
+
+        // Triceps first.
+        let handle = app.buttons["Reorder group 2"]
+        handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(
+            forDuration: 0.2,
+            thenDragTo: app.buttons["Reorder group 1"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)),
+            withVelocity: .slow, thenHoldForDuration: 0.3)
+        XCTAssertTrue(waitUntil { app.textFields["group-1-title"].value as? String == "Triceps" })
+
+        // Bench Press has logged sets, so removing it asks before saving.
+        let bench = app.buttons["Bench Press, 4 × 8 @ 185 lb"]
+        bench.swipeLeft()
+        app.buttons["Remove Bench Press"].tap()
+        XCTAssertTrue(bench.waitForNonExistence(timeout: 5))
+        app.buttons["Save"].tap()
+        XCTAssertTrue(app.staticTexts["Remove Bench Press?"].waitForExistence(timeout: 5))
+        app.buttons["Remove and save"].tap()
+        XCTAssertTrue(app.navigationBars["Edit plan"].waitForNonExistence(timeout: 5))
+
+        XCTAssertFalse(element(app, labelContaining: "Bench Press, Goal 4 × 8").exists)
+        let triceps = app.staticTexts["Triceps"]
+        let chest = app.staticTexts["Chest"]
+        XCTAssertTrue(triceps.exists && chest.exists)
+        XCTAssertLessThan(triceps.frame.minY, chest.frame.minY)
+    }
+
     /// Taps a button once it stops moving. Opening an exercise scrolls it into view.
     @MainActor
     private func tapWhenSettled(_ button: XCUIElement) {

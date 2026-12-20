@@ -51,4 +51,56 @@ extension GymStore {
         session.groups.append(group)
         return try addExercise(definition, goal: goal, to: group)
     }
+
+    /// Saves a workout's rearranged plan: groups and exercises in their new order and groups,
+    /// new ones added, goals changed, and the ones left out deleted with their logged sets. Notes
+    /// and the sets of the exercises kept stay as they are.
+    ///
+    /// Throws `GymStoreError.incompleteTemplate` if something in it still needs fixing. If saving
+    /// fails, the workout goes back to how it was and the error is thrown.
+    func updatePlan(of session: Session, to draft: TemplateDraft) throws {
+        guard draft.firstPartToFix(existingTitles: []) == nil else { throw GymStoreError.incompleteTemplate }
+
+        let oldGroups = session.groups
+        let oldExercises = oldGroups.flatMap(\.exercises)
+        var keptGroups: Set<PersistentIdentifier> = []
+        var keptExercises: Set<PersistentIdentifier> = []
+
+        for (groupOrder, draftGroup) in draft.groups.enumerated() {
+            let group: SessionGroup
+            if let existing = oldGroups.first(where: { $0.persistentModelID == draftGroup.source }) {
+                group = existing
+                keptGroups.insert(existing.persistentModelID)
+            } else {
+                group = SessionGroup(title: "", order: groupOrder)
+                session.groups.append(group)
+            }
+            group.title = draftGroup.trimmedTitle
+            group.note = draftGroup.trimmedNote
+            group.order = groupOrder
+
+            for (order, draftExercise) in draftGroup.exercises.enumerated() {
+                let goal = draftExercise.goal
+                let exercise: SessionExercise
+                if let existing = oldExercises.first(where: { $0.persistentModelID == draftExercise.source }) {
+                    exercise = existing
+                    keptExercises.insert(existing.persistentModelID)
+                    if exercise.group != group { exercise.group = group }
+                } else {
+                    exercise = SessionExercise(
+                        exerciseDef: draftExercise.definition, goalSets: 0, goalReps: 0, order: 0)
+                    group.exercises.append(exercise)
+                }
+                exercise.goalSets = goal.sets
+                exercise.goalReps = goal.reps
+                exercise.goalWeight = goal.isBodyweight ? nil : goal.weight
+                exercise.isBodyweight = goal.isBodyweight
+                exercise.order = order
+            }
+        }
+
+        oldExercises.filter { !keptExercises.contains($0.persistentModelID) }.forEach(context.delete)
+        oldGroups.filter { !keptGroups.contains($0.persistentModelID) }.forEach(context.delete)
+        try saveOrRollBack()
+    }
 }

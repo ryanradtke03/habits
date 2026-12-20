@@ -25,6 +25,7 @@ struct SessionLogView: View {
     @State private var addingTo: AddExerciseTarget?
     @State private var isNamingGroup = false
     @State private var isKeyboardUp = false
+    @State private var isEditingPlan = false
     @State private var saveFailed = false
 
     var body: some View {
@@ -68,7 +69,8 @@ struct SessionLogView: View {
         .safeAreaBar(edge: .bottom) {
             SessionPlanBar(
                 groups: detail.groups, isKeyboardUp: isKeyboardUp,
-                onAdd: { addingTo = $0 }, onNewGroup: { isNamingGroup = true }, onEditPlan: nil
+                onAdd: { addingTo = $0 }, onNewGroup: { isNamingGroup = true },
+                onEditPlan: { isEditingPlan = true }
             )
         }
         .modifier(
@@ -77,6 +79,9 @@ struct SessionLogView: View {
                 toggle(added)
             }
         )
+        .sheet(isPresented: $isEditingPlan) {
+            TemplateEditorSheet(editingPlanOf: session)
+        }
         .background(Color.ds.bg)
         .navigationTitle(detail.title)
         .toolbar {

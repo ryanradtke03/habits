@@ -86,4 +86,73 @@ struct SessionPlanTests {
         try store.addExercise(squat, goal: TemplateDraft.Goal(sets: 3, reps: 8, weight: 245), to: try group("TRI"))
         #expect(store.suggestedGoal(for: squat) == TemplateDraft.Goal(sets: 3, reps: 8, weight: 245))
     }
+
+    // MARK: - Rearranging
+
+    @Test func aRearrangedPlanKeepsSetsAndNotes() throws {
+        let bench = try #require(try group("CHEST").exercises.first { $0.exerciseDef?.movement == "Bench Press" })
+        try store.logNextSet(on: bench, reps: 8, weight: 185)
+        try store.setNote("Belt on", on: bench)
+
+        var draft = TemplateDraft(session)
+        // TRI first, Bench Press moved into it, and Dips' goal changed.
+        draft.moveGroup(draft.groups[1].id, to: 0)
+        let benchID = try #require(draft.groups[1].exercises.first?.id)
+        draft.moveExercise(benchID, to: TemplateDraft.ExerciseGap(group: draft.groups[0].id, index: 1))
+        let dips = try #require(draft.groups[0].exercises.first)
+        draft.setGoal(TemplateDraft.Goal(sets: 4, reps: 12, isBodyweight: true), for: dips.id)
+        try store.updatePlan(of: session, to: draft)
+
+        #expect(names == [["Dips", "Bench Press"], ["Cable Fly"]])
+        #expect(session.orderedGroups.map(\.note) == ["", "Slow"])
+        let moved = try #require(try group("TRI").orderedExercises.last)
+        #expect(moved.persistentModelID == bench.persistentModelID)
+        #expect(moved.sets.count == 1)
+        #expect(moved.note == "Belt on")
+        #expect(try group("TRI").orderedExercises.first?.goalSets == 4)
+        #expect(
+            session.planChanges.map(\.text) == [
+                "Changed Dips goal to 4 × 12 @ BW", "Moved Bench Press from CHEST to TRI", "Reordered groups",
+            ])
+    }
+
+    @Test func removingExercisesAndGroupsDeletesThemWithTheirSets() throws {
+        let fly = try #require(try group("CHEST").exercises.first { $0.exerciseDef?.movement == "Cable Fly" })
+        try store.logNextSet(on: fly, reps: 12, weight: 30)
+
+        var draft = TemplateDraft(session)
+        let original = draft
+        draft.removeGroup(draft.groups[1].id)
+        let flyID = try #require(draft.groups[0].exercises.last?.id)
+        draft.removeExercise(flyID)
+        #expect(draft.removedExercisesWithSets(since: original).map(\.definition.movement) == ["Cable Fly"])
+        try store.updatePlan(of: session, to: draft)
+
+        #expect(names == [["Bench Press"]])
+        #expect(try context.fetchCount(FetchDescriptor<SetEntry>()) == 0)
+        #expect(try context.fetchCount(FetchDescriptor<SessionGroup>()) == 1)
+        #expect(session.planChanges.map(\.text) == ["Removed Cable Fly from CHEST", "Removed group TRI"])
+    }
+
+    @Test func groupsAndExercisesAddedInTheEditorAreSaved() throws {
+        var draft = TemplateDraft(session)
+        let legs = draft.addGroup()
+        draft.groups[2].title = "LEGS"
+        draft.addExercise(squat, to: legs)
+        draft.addExercise(squat, to: draft.groups[0].id)
+        draft.setGoal(TemplateDraft.Goal(weight: 225), for: draft.groups[2].exercises[0].id)
+        draft.setGoal(TemplateDraft.Goal(weight: 135), for: draft.groups[0].exercises[2].id)
+        #expect(draft.removedExercisesWithSets(since: TemplateDraft(session)).isEmpty)
+        try store.updatePlan(of: session, to: draft)
+
+        #expect(names == [["Bench Press", "Cable Fly", "Squat"], ["Dips"], ["Squat"]])
+        #expect(session.planChanges.map(\.text) == ["Added Squat to CHEST", "Added group LEGS with Squat"])
+    }
+
+    @Test func aPlanWithSomethingToFixIsNotSaved() throws {
+        var draft = TemplateDraft(session)
+        draft.addExercise(squat, to: draft.groups[0].id)
+        #expect(throws: GymStoreError.incompleteTemplate) { try store.updatePlan(of: session, to: draft) }
+        #expect(names == [["Bench Press", "Cable Fly"], ["Dips"]])
+    }
 }

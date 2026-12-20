@@ -23,7 +23,7 @@ struct SessionPlanBar: View {
     let isKeyboardUp: Bool
     let onAdd: (AddExerciseTarget) -> Void
     let onNewGroup: () -> Void
-    let onEditPlan: (() -> Void)?
+    let onEditPlan: () -> Void
 
     var body: some View {
         HStack(spacing: Spacing.md) {
@@ -36,10 +36,7 @@ struct SessionPlanBar: View {
             } else {
                 addMenu
                 Spacer()
-                if let onEditPlan {
-                    GlassIconButton("list.bullet", accessibilityLabel: "Edit plan", action: onEditPlan)
-                        .accessibilityIdentifier("gym-edit-plan")
-                }
+                GlassIconButton("list.bullet", accessibilityLabel: "Edit plan", action: onEditPlan)
             }
         }
         .padding(.horizontal, Spacing.lg)
