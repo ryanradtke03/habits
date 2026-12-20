@@ -10,12 +10,13 @@ enum AppModelContainer {
         Schema(versionedSchema: GymSchemaV1.self)
     }
 
-    /// The on-disk store used by the running app.
-    static func onDisk() throws -> ModelContainer {
+    /// The on-disk store used by the running app. Tests pass `url` to use a store of their own.
+    static func onDisk(at url: URL? = nil) throws -> ModelContainer {
         try ModelContainer(
             for: schema,
             migrationPlan: GymMigrationPlan.self,
-            configurations: ModelConfiguration(schema: schema)
+            configurations: url.map { ModelConfiguration(schema: schema, url: $0) }
+                ?? ModelConfiguration(schema: schema)
         )
     }
 

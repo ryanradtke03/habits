@@ -1416,6 +1416,24 @@ final class HabitsUITests: XCTestCase {
         XCTAssertEqual(note.value as? String, "Good sleep\nShoulder fine")
     }
 
+    @MainActor
+    func testForceQuittingDuringAWorkoutLosesNothing() throws {
+        let store = ["-debug.testStore", "ui-\(UUID().uuidString)"]
+        var app = launchGym(seeded: true, extraArguments: store)
+        app.buttons["Resume"].tap()
+        app.buttons["Add set to Bench Press"].tap()
+        tapWhenSettled(app.buttons["Log set 3"])
+        XCTAssertTrue(element(app, labelContaining: "Set 3, 8 reps at 185 pounds").waitForExistence(timeout: 5))
+
+        // Killed straight away, the way the app switcher does.
+        app.terminate()
+        app = launchGym(seeded: true, extraArguments: store)
+        XCTAssertTrue(app.buttons["Resume"].waitForExistence(timeout: 5))
+        app.buttons["Resume"].tap()
+        XCTAssertTrue(
+            element(app, labelContaining: "Bench Press, Goal 4 × 8 · 185 lb, 3 of 4 sets").waitForExistence(timeout: 5))
+    }
+
     /// Taps a button once it stops moving. Opening an exercise scrolls it into view.
     @MainActor
     private func tapWhenSettled(_ button: XCUIElement) {
