@@ -4,20 +4,24 @@ import SwiftUI
 /// expands it to show its totals, every logged set, and the row that logs the next one.
 struct LogExerciseCard: View {
     let exercise: SessionDetail.Exercise
-    let isExpanded: Bool
+    /// What to fill in for the next set. Nil while the exercise is collapsed.
+    let prefill: SetPrefill?
     /// Expands or collapses it. "Add Set" on a collapsed exercise does the same.
     let onToggle: () -> Void
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
+    private var isExpanded: Bool { prefill != nil }
+
     var body: some View {
         GroupedSection {
             header
-            if isExpanded {
+            if let prefill {
                 ExerciseTotalsRow(totals: ExerciseTotals(exercise))
                 ForEach(Array(exercise.sets.enumerated()), id: \.element.id) { index, set in
                     LoggedSetRow(number: index + 1, set: set)
                 }
+                SetEntryRow(prefill: prefill, isBodyweight: exercise.isBodyweight)
             }
         }
     }

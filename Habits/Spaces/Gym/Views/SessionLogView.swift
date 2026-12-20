@@ -26,7 +26,7 @@ struct SessionLogView: View {
                     SessionGroupHeader(group: group)
                         .padding(.top, group.id == detail.groups.first?.id ? 0 : Spacing.lg)
                     ForEach(group.exercises) { exercise in
-                        LogExerciseCard(exercise: exercise, isExpanded: exercise.id == expanded) {
+                        LogExerciseCard(exercise: exercise, prefill: prefill(for: exercise.id)) {
                             toggle(exercise.id)
                         }
                         .id(exercise.id)
@@ -51,6 +51,14 @@ struct SessionLogView: View {
             Text("Nothing already logged was lost. Try again.")
         }
         .accessibilityIdentifier("gym-session-log")
+    }
+
+    private func model(_ id: PersistentIdentifier) -> SessionExercise? {
+        session.groups.flatMap(\.exercises).first { $0.persistentModelID == id }
+    }
+
+    private func prefill(for id: PersistentIdentifier) -> SetPrefill? {
+        id == expanded ? model(id).map(SetPrefill.init) : nil
     }
 
     /// Opens an exercise and closes the one that was open, or closes it if it is the open one.
