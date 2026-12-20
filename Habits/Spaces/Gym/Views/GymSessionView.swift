@@ -6,13 +6,18 @@ struct GymSessionView: View {
     let sessionID: UUID
 
     @Environment(GymStore.self) private var store
+    /// The workout just finished here.
+    @State private var finished: Session?
 
     var body: some View {
         if let session = try? store.session(id: sessionID) {
-            switch session.status {
-            case .inProgress: SessionLogView(session: session)
-            case .finished: SessionDetailView(session: session)
+            Group {
+                switch session.status {
+                case .inProgress: SessionLogView(session: session) { finished = session }
+                case .finished: SessionDetailView(session: session)
+                }
             }
+            .dsHaptic(.finish, when: finished != nil)
         } else {
             ScrollView {
                 EmptyState(

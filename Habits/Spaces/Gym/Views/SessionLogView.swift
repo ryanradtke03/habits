@@ -7,6 +7,8 @@ import SwiftUI
 /// Leaving it changes nothing: the workout stays in progress and History offers to resume it.
 struct SessionLogView: View {
     let session: Session
+    /// Runs once the workout is finished and saved.
+    var onFinished: () -> Void = {}
 
     @Environment(GymStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -175,16 +177,33 @@ struct SessionLogView: View {
 
     private var finishButton: some View {
         Button {
-            isConfirmingFinish = true
+            if SessionDetail(session).setsRemaining > 0 {
+                isConfirmingFinish = true
+            } else {
+                finish()
+            }
         } label: {
             Text("Finish")
                 .font(Font.ds.headline)
                 .foregroundStyle(Color.ds.bg)
         }
         .buttonStyle(.glassProminent)
-        .confirmationDialog("Finish this workout?", isPresented: $isConfirmingFinish, titleVisibility: .visible) {
-            Button("Finish workout") { save { try store.finish(session) } }
+        .confirmationDialog(
+            "Finish with sets remaining?", isPresented: $isConfirmingFinish, titleVisibility: .visible
+        ) {
+            Button("Finish workout", action: finish)
             Button("Keep going", role: .cancel) {}
+        } message: {
+            let remaining = SessionDetail(session).setsRemaining
+            Text("\(remaining) goal \(remaining == 1 ? "set isn't" : "sets aren't") logged yet.")
+        }
+    }
+
+    private func finish() {
+        closeKeyboard()
+        save {
+            try store.finish(session)
+            onFinished()
         }
     }
 
