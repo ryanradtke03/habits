@@ -25,6 +25,10 @@ final class GymStore {
     /// Goes up on every save. Queries read it, so a view that runs one updates after a write.
     private var revision = 0
 
+    /// Goes up when a note is saved. Only the workout screen shows notes as they are typed, so it
+    /// alone reads this, and lists don't refresh on every key.
+    var noteRevision = 0
+
     /// Saves and refreshes every view that ran a query. Use this instead of `context.save()`.
     func save() throws {
         try context.save()
@@ -221,22 +225,6 @@ final class GymStore {
         return session
     }
 
-    /// Records one set on an exercise in an in-progress session.
-    @discardableResult
-    func logSet(
-        on exercise: SessionExercise,
-        reps: Int,
-        weight: Double?,
-        isBodyweight: Bool = false,
-        note: String = "",
-        at date: Date = .now
-    ) throws -> SetEntry {
-        let entry = SetEntry(reps: reps, weight: weight, isBodyweight: isBodyweight, loggedAt: date, note: note)
-        exercise.sets.append(entry)
-        try save()
-        return entry
-    }
-
     /// Marks a session finished. Finishing an already-finished session keeps its original time.
     func finish(_ session: Session, at date: Date = .now) throws {
         guard session.status == .inProgress else { return }
@@ -277,7 +265,8 @@ final class GymStore {
         try saveOrRollBack()
     }
 
-    private func saveOrRollBack() throws {
+    /// Saves, or puts everything back to how it was and throws the error.
+    func saveOrRollBack() throws {
         do {
             try save()
         } catch {

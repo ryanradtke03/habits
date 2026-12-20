@@ -20,14 +20,7 @@ struct ExerciseCard: View {
                 if isEditing {
                     SetEditRow(number: index + 1, set: binding(for: set)) { delete(set.id) }
                 } else {
-                    ListRow(
-                        set.text,
-                        subtitle: set.note.isEmpty ? nil : set.note,
-                        icon: "\(index + 1).circle",
-                        value: set.timeText
-                    )
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(set.accessibilityLabel(number: index + 1))
+                    LoggedSetRow(number: index + 1, set: set)
                 }
             }
         }
@@ -74,6 +67,28 @@ struct ExerciseCard: View {
     }
 }
 
+/// One logged set: its number, reps and weight, note and time.
+struct LoggedSetRow: View {
+    let number: Int
+    let set: SessionDetail.LoggedSet
+    /// Runs when it is tapped. Nil when it can't be.
+    var action: (() -> Void)?
+
+    var body: some View {
+        ListRow(
+            set.text,
+            subtitle: set.note.isEmpty ? nil : set.note,
+            icon: "\(number).circle",
+            value: set.timeText,
+            action: action
+        )
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(set.accessibilityLabel(number: number))
+        .accessibilityAddTraits(action == nil ? [] : .isButton)
+        .accessibilityAction { action?() }
+    }
+}
+
 /// One set in edit mode: steppers for reps and weight, its note, and a delete button.
 private struct SetEditRow: View {
     let number: Int
@@ -113,36 +128,26 @@ private struct SetEditRow: View {
     }
 
     @ViewBuilder private var steppers: some View {
-        labeled("Reps") {
+        LabeledControl("Reps") {
             ValueStepper("Set \(number) reps", value: $set.reps, range: 1...999)
         }
         if set.isBodyweight {
-            labeled("Weight") {
+            LabeledControl("Weight") {
                 Text(WeightText.bodyweight)
                     .font(Font.ds.headline)
                     .foregroundStyle(Color.ds.textSecondary)
                     .frame(minHeight: Spacing.minTapTarget)
             }
         } else {
-            labeled("Weight (lb)") {
+            LabeledControl("Weight (lb)") {
                 ValueStepper("Set \(number) weight in pounds", value: $set.weightOrZero)
             }
-        }
-    }
-
-    private func labeled(_ label: String, @ViewBuilder content: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: Spacing.xs) {
-            Text(label)
-                .font(Font.ds.caption)
-                .foregroundStyle(Color.ds.textSecondary)
-                .accessibilityHidden(true)
-            content()
         }
     }
 }
 
 /// Sets done, total reps and top weight, side by side. Stacked at accessibility text sizes.
-private struct ExerciseTotalsRow: View {
+struct ExerciseTotalsRow: View {
     let totals: ExerciseTotals
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize

@@ -40,6 +40,12 @@ struct SessionDetail: Equatable {
     var note: String
     var groups: [Group]
 
+    /// Pass `GymStore.noteRevision` where notes are typed, so the copy is made again when one is
+    /// saved.
+    init(_ session: Session, noteRevision _: Int) {
+        self.init(session)
+    }
+
     init(_ session: Session) {
         title = session.title
         status = session.status
@@ -54,6 +60,14 @@ struct SessionDetail: Equatable {
                 exercises: group.orderedExercises.map { Exercise($0) }
             )
         }
+    }
+}
+
+extension SessionDetail {
+    /// The day and time it started, e.g. "Fri, Dec 11 · 5:30 PM".
+    var startText: String {
+        let day = startedAt.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
+        return "\(day) · \(startedAt.formatted(date: .omitted, time: .shortened))"
     }
 }
 
@@ -106,6 +120,11 @@ struct ExerciseTotals: Equatable {
 
     /// "3/4". Going past the goal is allowed, so this can read "5/4".
     var setsText: String { "\(setsDone)/\(goalSets)" }
+
+    /// "3 of 4 sets". Going past the goal is allowed, so this can read "5 of 4 sets".
+    var progressText: String { "\(setsDone) of \(goalSets) \(goalSets == 1 ? "set" : "sets")" }
+
+    var isGoalMet: Bool { setsDone >= goalSets }
 
     /// "185 lb", "BW", or a dash when nothing was weighed.
     var topWeightText: String {

@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// One session, found by its ID: from a History row, Resume or a link. The real logging screen
-/// replaces it for unfinished workouts in M6.
+/// One session, found by its ID: from a History row, Resume or a link. An unfinished one opens for
+/// logging, a finished one to look back at.
 struct GymSessionView: View {
     let sessionID: UUID
 
@@ -9,7 +9,10 @@ struct GymSessionView: View {
 
     var body: some View {
         if let session = try? store.session(id: sessionID) {
-            SessionDetailView(session: session)
+            switch session.status {
+            case .inProgress: SessionLogView(session: session)
+            case .finished: SessionDetailView(session: session)
+            }
         } else {
             ScrollView {
                 EmptyState(

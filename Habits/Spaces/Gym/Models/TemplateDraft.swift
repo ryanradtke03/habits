@@ -1,4 +1,5 @@
 import Foundation
+import SwiftData
 
 /// A template while it is being written in the editor. Nothing is stored until it is saved, so
 /// cancelling leaves no trace.
@@ -99,6 +100,39 @@ extension TemplateDraft {
         }
     }
 
+    /// A copy of a workout's groups, exercises and goals to rearrange while it is being logged.
+    /// The workout doesn't change until `GymStore.updatePlan(of:to:)`.
+    init(_ session: Session) {
+        title = session.title
+        groups = session.orderedGroups.map { group in
+            Group(
+                title: group.title,
+                note: group.note,
+                exercises: group.orderedExercises.compactMap { exercise in
+                    guard let definition = exercise.exerciseDef else { return nil }
+                    return Exercise(
+                        definition: definition,
+                        goal: Goal(
+                            sets: exercise.goalSets, reps: exercise.goalReps,
+                            weight: exercise.goalWeight, isBodyweight: exercise.isBodyweight
+                        ),
+                        source: exercise.persistentModelID,
+                        loggedSets: exercise.sets.count
+                    )
+                },
+                source: group.persistentModelID
+            )
+        }
+    }
+
+    /// The exercises with logged sets that are no longer in `self`, compared with `original`.
+    func removedExercisesWithSets(since original: TemplateDraft) -> [Exercise] {
+        let kept = Set(groups.flatMap(\.exercises).compactMap(\.source))
+        return original.groups.flatMap(\.exercises).filter {
+            $0.loggedSets > 0 && !($0.source.map(kept.contains) ?? true)
+        }
+    }
+
     /// A part of the template that needs fixing before it can be saved.
     enum Part: Equatable {
         case title
@@ -153,6 +187,10 @@ extension TemplateDraft {
         let id = UUID()
         let definition: ExerciseDef
         var goal = Goal()
+        /// The workout exercise it was copied from, when editing a workout's plan.
+        var source: PersistentIdentifier?
+        /// How many sets were logged for it, when editing a workout's plan.
+        var loggedSets = 0
     }
 
     /// What to aim for: sets × reps @ weight, or bodyweight.
@@ -188,6 +226,8 @@ extension TemplateDraft {
         var note = ""
         /// In the order they are shown.
         var exercises: [Exercise] = []
+        /// The workout group it was copied from, when editing a workout's plan.
+        var source: PersistentIdentifier?
 
         static let maxTitleLength = 24
         static let maxNoteLength = 200

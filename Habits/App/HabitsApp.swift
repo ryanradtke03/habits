@@ -12,7 +12,11 @@ struct HabitsApp: App {
         let container: ModelContainer
         do {
             #if DEBUG
-                container = try DebugFlags.inMemoryStore ? AppModelContainer.inMemory() : AppModelContainer.onDisk()
+                if let url = DebugFlags.testStoreURL {
+                    container = try AppModelContainer.onDisk(at: url)
+                } else {
+                    container = try DebugFlags.inMemoryStore ? AppModelContainer.inMemory() : AppModelContainer.onDisk()
+                }
             #else
                 container = try AppModelContainer.onDisk()
             #endif

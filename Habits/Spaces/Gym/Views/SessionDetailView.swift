@@ -1,9 +1,9 @@
 import SwiftData
 import SwiftUI
 
-/// Everything logged in one workout: when it was, its note, and each group's exercises and sets.
+/// Everything logged in one finished workout: when it was, its note, and each group's exercises and sets.
 ///
-/// A finished workout has an Edit button. Editing changes a copy; Done saves it and Cancel
+/// The Edit button starts editing. Editing changes a copy; Done saves it and Cancel
 /// throws it away.
 struct SessionDetailView: View {
     let session: Session
@@ -99,7 +99,7 @@ struct SessionDetailView: View {
             ToolbarItem(placement: .confirmationAction) {
                 Button("Done", action: save)
             }
-        } else if saved.status == .finished {
+        } else {
             ToolbarItem(placement: .primaryAction) {
                 Button("Edit") { setDraft(saved) }
             }
@@ -144,9 +144,6 @@ private struct SessionSummary: View {
             ListRow("Started", value: detail.startedAt.formatted(date: .omitted, time: .shortened))
             if let finishedAt = detail.finishedAt {
                 ListRow("Duration", value: SessionHistory.duration(from: detail.startedAt, to: finishedAt))
-            }
-            if detail.status == .inProgress {
-                ListRow("Status", value: "In progress")
             }
         }
     }

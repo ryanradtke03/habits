@@ -95,6 +95,22 @@ struct SessionDetailTests {
         #expect(totals.accessibilityLabel == "2 of 5 sets, 9 total reps, top weight 225 pounds")
     }
 
+    @Test func progressCountsSetsAgainstTheGoal() throws {
+        var exercise = SessionDetail(try makeSession()).groups[0].exercises[1]
+        #expect(ExerciseTotals(exercise).progressText == "1 of 3 sets")
+        #expect(!ExerciseTotals(exercise).isGoalMet)
+
+        exercise.sets += Array(repeating: exercise.sets[0], count: 3)
+        #expect(ExerciseTotals(exercise).progressText == "4 of 3 sets")
+        #expect(ExerciseTotals(exercise).isGoalMet)
+    }
+
+    @Test func startTextHasTheDayAndTime() throws {
+        let text = SessionDetail(try makeSession()).startText
+        #expect(text.hasSuffix(" · " + start.formatted(date: .omitted, time: .shortened)))
+        #expect(text.contains(start.formatted(.dateTime.weekday(.abbreviated))))
+    }
+
     @Test func totalsForBodyweightAndEmptyExercises() throws {
         let detail = SessionDetail(try makeSession())
 

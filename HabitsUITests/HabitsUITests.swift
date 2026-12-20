@@ -1251,6 +1251,272 @@ final class HabitsUITests: XCTestCase {
         }
     }
 
+    // MARK: - Logging a workout
+
+    /// Opens the sample workout in progress: CHEST and TRI, with 2 of 4 bench press sets logged.
+    @MainActor
+    private func resumeSampleWorkout() -> XCUIApplication {
+        let app = launchGym(seeded: true)
+        app.buttons["Resume"].tap()
+        XCTAssertTrue(app.navigationBars["CHEST and TRI"].waitForExistence(timeout: 5))
+        return app
+    }
+
+    @MainActor
+    func testTheSessionScreenShowsThePlanAndLeavingKeepsItInProgress() throws {
+        let app = resumeSampleWorkout()
+
+        XCTAssertTrue(app.descendants(matching: .any)["gym-session-timer"].firstMatch.exists)
+        XCTAssertTrue(app.buttons["Finish"].isHittable)
+        for text in ["Superset", "Bench Press, Goal 4 × 8 · 185 lb, 2 of 4 sets", "Goal 3 × 10 · 60 lb, 0 of 3 sets"] {
+            XCTAssertTrue(element(app, labelContaining: text).exists, text)
+        }
+
+        // Finish asks first.
+        app.buttons["Finish"].tap()
+        XCTAssertTrue(app.buttons["Finish workout"].waitForExistence(timeout: 5))
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)).tap()
+        XCTAssertTrue(app.buttons["Finish workout"].waitForNonExistence(timeout: 5))
+
+        app.navigationBars["CHEST and TRI"].buttons.firstMatch.tap()
+        XCTAssertTrue(app.buttons["Resume"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testExpandingAnExerciseAndLoggingSets() throws {
+        let app = resumeSampleWorkout()
+        let reps = app.textFields["Next set reps"]
+        let weight = app.textFields["Next set weight in pounds"]
+
+        // Filled in from the last set, so one tap logs it.
+        app.buttons["Add set to Bench Press"].tap()
+        XCTAssertTrue(app.staticTexts["From set 2"].waitForExistence(timeout: 5))
+        XCTAssertEqual(reps.value as? String, "8")
+        XCTAssertEqual(weight.value as? String, "185")
+        app.buttons["Log set 3"].tap()
+        XCTAssertTrue(app.staticTexts["From set 3"].waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, labelContaining: "Set 3, 8 reps at 185 pounds").exists)
+        XCTAssertTrue(element(app, labelContaining: "3 of 4 sets, 24 total reps").exists)
+
+        // Steps of 1 and 5, and any weight can be typed.
+        app.buttons["Decrease next set reps"].tap()
+        app.buttons["Increase next set weight in pounds"].tap()
+        XCTAssertEqual(reps.value as? String, "7")
+        XCTAssertEqual(weight.value as? String, "190")
+        weight.tap()
+        app.typeText("192.5")
+        // The number pad doesn't cover the button.
+        XCTAssertTrue(
+            waitUntil { app.buttons["Log set 4"].frame.maxY < app.keyboards.firstMatch.frame.minY })
+        app.buttons["Log set 4"].tap()
+        XCTAssertTrue(element(app, labelContaining: "Set 4, 7 reps at 192.5 pounds").waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, labelContaining: "top weight 192.5 pounds").exists)
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+
+        // Past the goal.
+        app.buttons["Log set 5"].tap()
+        XCTAssertTrue(element(app, labelContaining: "5 of 4 sets").waitForExistence(timeout: 5))
+
+        // Another exercise takes over. It has no set yet today, so it starts from last time.
+        app.buttons["Add set to Dips"].tap()
+        XCTAssertTrue(app.staticTexts["From last time"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Log set 6"].exists)
+        XCTAssertFalse(weight.exists)
+        XCTAssertTrue(app.staticTexts["Bodyweight"].exists)
+        XCTAssertTrue(waitUntil { app.buttons["Log set 1"].isHittable })
+        app.buttons["Log set 1"].tap()
+        XCTAssertTrue(element(app, labelContaining: "reps, bodyweight").waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testAddingExercisesToAGroupOrANewGroup() throws {
+        let app = resumeSampleWorkout()
+
+        // To a group: the goal starts from the last time.
+        app.buttons["Add Exercise"].tap()
+        app.buttons["Triceps"].tap()
+        app.buttons["Squat"].tap()
+        XCTAssertTrue(app.staticTexts["Goal"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.textFields["Sets"].value as? String, "5")
+        XCTAssertEqual(app.textFields["Weight in pounds"].value as? String, "225")
+        app.buttons["Done"].tap()
+        XCTAssertTrue(app.buttons["Log set 1"].waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, labelContaining: "Squat, Goal 5 × 5 · 225 lb").exists)
+
+        // To a new group, named first.
+        app.buttons["Add Exercise"].tap()
+        app.buttons["New group…"].tap()
+        XCTAssertFalse(app.alerts.buttons["Next"].isEnabled)
+        app.alerts.textFields.firstMatch.typeText("Core")
+        app.alerts.buttons["Next"].tap()
+        app.buttons["Face Pull"].tap()
+        XCTAssertTrue(app.staticTexts["Goal"].waitForExistence(timeout: 5))
+        app.buttons["Done"].tap()
+        XCTAssertTrue(app.buttons["Log set 1"].waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, labelContaining: "Face Pull, Goal 3 × 15 · 40 lb").exists)
+        XCTAssertTrue(app.staticTexts["Core"].exists)
+
+        // Cancelling the goal adds nothing.
+        app.buttons["Add Exercise"].tap()
+        app.buttons["Core"].tap()
+        app.buttons["Squat"].tap()
+        XCTAssertTrue(app.staticTexts["Goal"].waitForExistence(timeout: 5))
+        app.buttons["Cancel"].tap()
+        XCTAssertTrue(waitUntil { !app.staticTexts["Goal"].exists })
+        XCTAssertEqual(app.buttons.matching(labelContaining: "Squat, Goal").count, 1)
+    }
+
+    @MainActor
+    func testReorderingAndRemovingDuringAWorkout() throws {
+        let app = resumeSampleWorkout()
+        app.buttons["Edit plan"].tap()
+        XCTAssertTrue(app.navigationBars["Edit plan"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.textFields["template-title"].exists)
+
+        // Triceps first.
+        let handle = app.buttons["Reorder group 2"]
+        handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(
+            forDuration: 0.2,
+            thenDragTo: app.buttons["Reorder group 1"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)),
+            withVelocity: .slow, thenHoldForDuration: 0.3)
+        XCTAssertTrue(waitUntil { app.textFields["group-1-title"].value as? String == "Triceps" })
+
+        // Bench Press has logged sets, so removing it asks before saving.
+        let bench = app.buttons["Bench Press, 4 × 8 @ 185 lb"]
+        bench.swipeLeft()
+        app.buttons["Remove Bench Press"].tap()
+        XCTAssertTrue(bench.waitForNonExistence(timeout: 5))
+        app.buttons["Save"].tap()
+        XCTAssertTrue(app.staticTexts["Remove Bench Press?"].waitForExistence(timeout: 5))
+        app.buttons["Remove and save"].tap()
+        XCTAssertTrue(app.navigationBars["Edit plan"].waitForNonExistence(timeout: 5))
+
+        XCTAssertFalse(element(app, labelContaining: "Bench Press, Goal 4 × 8").exists)
+        let triceps = app.staticTexts["Triceps"]
+        let chest = app.staticTexts["Chest"]
+        XCTAssertTrue(triceps.exists && chest.exists)
+        XCTAssertLessThan(triceps.frame.minY, chest.frame.minY)
+    }
+
+    @MainActor
+    func testTheWorkoutNoteSavesAsItIsTyped() throws {
+        let app = resumeSampleWorkout()
+        let note = app.textViews["Workout note"].exists ? app.textViews["Workout note"] : app.textFields["Workout note"]
+        for _ in 0..<8 where !note.isHittable { app.swipeUp() }
+        note.tap()
+        XCTAssertTrue(hasFocus(note))
+        app.typeText("Good sleep\nShoulder fine")
+        app.buttons["Hide keyboard"].tap()
+
+        // Leaving and coming back shows it, without anything else saving it.
+        app.navigationBars.buttons.firstMatch.tap()
+        app.buttons["Resume"].tap()
+        XCTAssertTrue(app.navigationBars["CHEST and TRI"].waitForExistence(timeout: 5))
+        for _ in 0..<8 where !note.isHittable { app.swipeUp() }
+        XCTAssertEqual(note.value as? String, "Good sleep\nShoulder fine")
+    }
+
+    @MainActor
+    func testForceQuittingDuringAWorkoutLosesNothing() throws {
+        let store = ["-debug.testStore", "ui-\(UUID().uuidString)"]
+        var app = launchGym(seeded: true, extraArguments: store)
+        app.buttons["Resume"].tap()
+        app.buttons["Add set to Bench Press"].tap()
+        tapWhenSettled(app.buttons["Log set 3"])
+        XCTAssertTrue(element(app, labelContaining: "Set 3, 8 reps at 185 pounds").waitForExistence(timeout: 5))
+
+        // Killed straight away, the way the app switcher does.
+        app.terminate()
+        app = launchGym(seeded: true, extraArguments: store)
+        XCTAssertTrue(app.buttons["Resume"].waitForExistence(timeout: 5))
+        app.buttons["Resume"].tap()
+        XCTAssertTrue(
+            element(app, labelContaining: "Bench Press, Goal 4 × 8 · 185 lb, 3 of 4 sets").waitForExistence(timeout: 5))
+    }
+
+    /// Taps a button once it stops moving. Opening an exercise scrolls it into view.
+    @MainActor
+    private func tapWhenSettled(_ button: XCUIElement) {
+        var last = CGRect.null
+        XCTAssertTrue(
+            waitUntil {
+                let frame = button.frame
+                defer { last = frame }
+                Thread.sleep(forTimeInterval: 0.2)
+                return button.isHittable && frame == last
+            })
+        button.tap()
+    }
+
+    @MainActor
+    private func hasFocus(_ field: XCUIElement) -> Bool {
+        waitUntil { field.value(forKey: "hasKeyboardFocus") as? Bool == true }
+    }
+
+    @MainActor
+    func testNotesAndChangingOrDeletingSets() throws {
+        let app = resumeSampleWorkout()
+        app.buttons["Add set to Bench Press"].tap()
+
+        // A note for the next set goes with it.
+        tapWhenSettled(app.buttons["Add a note to set 3"])
+        XCTAssertTrue(hasFocus(app.textFields["Note for set 3"]))
+        app.typeText("Paused")
+        app.buttons["Log set 3"].tap()
+        XCTAssertTrue(element(app, labelContaining: "Set 3, 8 reps at 185 pounds").waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, labelContaining: "Paused").exists)
+        XCTAssertTrue(app.buttons["Add a note to set 4"].exists)
+        tapWhenSettled(app.buttons["Add a note to set 4"])
+        XCTAssertTrue(hasFocus(app.textFields["Note for set 4"]))
+        XCTAssertLessThan(app.buttons["Log set 4"].frame.maxY, app.keyboards.firstMatch.frame.minY)
+        app.textFields["Note for set 4"].typeText("\n")
+        XCTAssertTrue(app.buttons["Add a note to set 4"].waitForExistence(timeout: 5))
+
+        // A logged set opens for changes in place, and the steppers for the next set go away.
+        tapWhenSettled(app.buttons.matching(labelContaining: "Set 1, 8 reps").firstMatch)
+        XCTAssertTrue(app.buttons["Done with set 1"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Log set 4"].exists)
+        app.buttons["Decrease set 1 reps"].tap()
+        app.buttons["Increase set 1 weight in pounds"].tap()
+        app.textFields["Note for set 1"].tap()
+        XCTAssertTrue(hasFocus(app.textFields["Note for set 1"]))
+        app.typeText("Easy\n")
+        app.buttons["Done with set 1"].tap()
+        XCTAssertTrue(element(app, labelContaining: "Set 1, 7 reps at 190 pounds").waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, labelContaining: "Easy").exists)
+        XCTAssertTrue(element(app, labelContaining: "3 of 4 sets, 23 total reps, top weight 190 pounds").exists)
+
+        // Swiping deletes; the rest move up a number.
+        let second = app.buttons.matching(labelContaining: "Set 2, 8 reps").firstMatch
+        second.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5))
+            .press(
+                forDuration: 0.05, thenDragTo: second.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.5)),
+                withVelocity: .slow, thenHoldForDuration: 0.2)
+        XCTAssertTrue(element(app, labelContaining: "2 of 4 sets").waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, labelContaining: "Set 2, 8 reps at 185 pounds, ").exists)
+        XCTAssertTrue(app.buttons["Log set 3"].exists)
+
+        // Exercise and group notes.
+        tapWhenSettled(app.buttons["Add exercise note"])
+        XCTAssertTrue(hasFocus(app.textFields["Note for Bench Press"]))
+        app.typeText("Belt on\n")
+        XCTAssertTrue(app.buttons["Note for Bench Press, Belt on"].waitForExistence(timeout: 5))
+        app.swipeDown(velocity: .slow)
+        tapWhenSettled(app.buttons["Add a note to Chest"])
+        XCTAssertTrue(hasFocus(app.textFields["Note for Chest"]))
+        app.typeText("Go heavy\n")
+        XCTAssertTrue(app.buttons["Note for Chest, Go heavy"].waitForExistence(timeout: 5))
+
+        // All of it is saved: it is still there after leaving and coming back.
+        app.navigationBars["CHEST and TRI"].buttons.firstMatch.tap()
+        app.buttons["Resume"].tap()
+        XCTAssertTrue(app.buttons["Note for Chest, Go heavy"].waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, labelContaining: "Belt on").exists)
+        app.buttons["Add set to Bench Press"].tap()
+        XCTAssertTrue(element(app, labelContaining: "Set 1, 7 reps at 190 pounds, ").waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, labelContaining: "Easy").exists)
+    }
+
     /// Seeds sample data (only into an empty store) and opens the in-progress session by link.
     @MainActor
     func testSessionDeepLinkOpensThatSession() throws {
@@ -1262,9 +1528,8 @@ final class HabitsUITests: XCTestCase {
         app.open(URL(string: "habits://gym/session/5A3B1E00-0000-4000-8000-0000000000A1")!)
 
         XCTAssertTrue(app.navigationBars["CHEST and TRI"].waitForExistence(timeout: 5))
-        // LabeledContent merges "Status" and its value into one accessibility element.
-        let status = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'In progress'"))
-        XCTAssertTrue(status.firstMatch.exists)
+        // Only an unfinished workout can be finished.
+        XCTAssertTrue(app.buttons["Finish"].exists)
     }
 
     @MainActor

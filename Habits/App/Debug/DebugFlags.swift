@@ -27,6 +27,14 @@
             UserDefaults.standard.bool(forKey: "debug.inMemoryStore")
         }
 
+        /// Run on an on-disk store of this name in the temporary folder instead of the real one, so
+        /// a UI test can quit the app and open it again on the same data. Set with
+        /// `-debug.testStore <name>`; it wins over `inMemoryStore`.
+        static var testStoreURL: URL? {
+            guard let name = UserDefaults.standard.string(forKey: "debug.testStore"), !name.isEmpty else { return nil }
+            return URL.temporaryDirectory.appending(path: "\(name).store")
+        }
+
         /// Turn UIKit's animations off. For UI tests, set with `-debug.disableAnimations YES`: they
         /// wait for animations to end, and sometimes miss the end of the keyboard's.
         static var disableAnimations: Bool {

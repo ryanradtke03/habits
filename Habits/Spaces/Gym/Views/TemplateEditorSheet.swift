@@ -1,16 +1,23 @@
 import SwiftUI
 
-/// The sheet that builds or edits a workout template: a title, then groups of exercises.
+/// The sheet that builds or edits a workout template: a title, then groups of exercises. It also
+/// rearranges the plan of a workout being logged, without the title.
 struct TemplateEditorSheet: View {
-    /// The saved template being edited. Nil for a new one.
-    private let template: WorkoutTemplate?
-    private let onSave: (WorkoutTemplate) -> Void
+    /// What the sheet edits.
+    enum Target {
+        case newTemplate
+        case template(WorkoutTemplate)
+        case plan(Session)
+    }
 
-    @Environment(GymStore.self) private var store
+    let target: Target
+    let onSave: (WorkoutTemplate) -> Void
 
-    @State private var draft: TemplateDraft
+    @Environment(GymStore.self) var store
+
+    @State var draft: TemplateDraft
     /// The draft as it was when the sheet opened.
-    @State private var original: TemplateDraft
+    @State var original: TemplateDraft
     /// The group to put the cursor in as soon as it is on screen.
     @State private var newGroup: TemplateDraft.Group.ID?
     /// The group the exercise picker is open for.
@@ -19,20 +26,22 @@ struct TemplateEditorSheet: View {
     @State private var settingGoalFor: TemplateDraft.Exercise?
     /// The exercise whose Remove button is showing after a swipe.
     @State private var swipedExercise: TemplateDraft.Exercise.ID?
-    @State private var reorder = TemplateReorderController()
-    @State private var scrollPosition = ScrollPosition()
+    @State var reorder = TemplateReorderController()
+    @State var scrollPosition = ScrollPosition()
     /// The groups and exercises there when Save last found something to fix. Nil before that.
-    @State private var checked: Set<UUID>?
-    @State private var failedChecks = 0
+    @State var checked: Set<UUID>?
+    @State var failedChecks = 0
     /// The sheet is closing: the title now exists, but that isn't an error.
-    @State private var isSaved = false
-    @State private var saveFailed = false
-    @FocusState private var focus: Field?
+    @State var isSaved = false
+    @State var saveFailed = false
+    /// Saving would delete these exercises' logged sets, so it asks first.
+    @State var removingSets: [TemplateDraft.Exercise] = []
+    @FocusState var focus: Field?
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) var reduceMotion
+    @Environment(\.dismiss) var dismiss
 
-    private enum Field: Hashable {
+    enum Field: Hashable {
         case title
         case groupTitle(TemplateDraft.Group.ID)
     }
@@ -41,32 +50,48 @@ struct TemplateEditorSheet: View {
     ///   - template: The saved template to edit. Leave it out to make a new one.
     ///   - onSave: Runs with the saved template as the sheet closes.
     init(editing template: WorkoutTemplate? = nil, onSave: @escaping (WorkoutTemplate) -> Void = { _ in }) {
-        self.template = template
+        self.target = template.map(Target.template) ?? .newTemplate
         self.onSave = onSave
         let draft = template.map(TemplateDraft.init) ?? TemplateDraft()
         _draft = State(initialValue: draft)
         _original = State(initialValue: draft)
     }
 
+    /// Rearranges the groups, exercises and goals of a workout being logged. Notes and logged sets
+    /// stay; removing an exercise with logged sets asks first.
+    init(editingPlanOf session: Session) {
+        self.target = .plan(session)
+        self.onSave = { _ in }
+        let draft = TemplateDraft(session)
+        _draft = State(initialValue: draft)
+        _original = State(initialValue: draft)
+    }
+
+    private var isNew: Bool {
+        if case .newTemplate = target { true } else { false }
+    }
+
+    var isPlan: Bool {
+        if case .plan = target { true } else { false }
+    }
+
+    private var sheetTitle: String {
+        switch target {
+        case .newTemplate: "Create template"
+        case .template: "Edit template"
+        case .plan: "Edit plan"
+        }
+    }
+
     var body: some View {
         SheetScaffold(
-            template == nil ? "Create template" : "Edit template",
-            hasChanges: template == nil ? !draft.isEmpty : draft != original,
-            discarding: template == nil ? "this template" : "changes"
+            sheetTitle,
+            hasChanges: isNew ? !draft.isEmpty : draft != original,
+            discarding: isNew ? "this template" : "changes"
         ) {
             ScrollView {
                 VStack(spacing: Spacing.section) {
-                    GroupedSection("Title", error: titleError) {
-                        TextFieldRow(
-                            "Template title", prompt: "CHEST and TRI", text: $draft.title,
-                            focus: $focus, equals: .title
-                        )
-                        // Titles like "TRI" are not typos.
-                        .autocorrectionDisabled()
-                        .submitLabel(.done)
-                        .accessibilityIdentifier("template-title")
-                        .needsFixing(titleError != nil)
-                    }
+                    if !isPlan { titleSection }
                     if draft.groups.isEmpty {
                         VStack(spacing: 0) {
                             EmptyState(
@@ -114,12 +139,26 @@ struct TemplateEditorSheet: View {
             }
             .dsHaptic(.warning, trigger: failedChecks)
         }
-        .alert("Couldn't save the template", isPresented: $saveFailed) {
+        .alert(saveFailedTitle, isPresented: $saveFailed) {
         } message: {
             Text("Nothing was lost. Try again.")
         }
+        .confirmationDialog(
+            removingSetsTitle,
+            isPresented: Binding {
+                !removingSets.isEmpty
+            } set: {
+                if !$0 { removingSets = [] }
+            },
+            titleVisibility: .visible
+        ) {
+            Button("Remove and save", role: .destructive) { save(confirmed: true) }
+            Button("Keep editing", role: .cancel) {}
+        } message: {
+            Text("Their logged sets are deleted too.")
+        }
         // A saved template opens to be read first, so the keyboard stays away.
-        .onAppear { if template == nil { focus = .title } }
+        .onAppear { if isNew { focus = .title } }
         .sheet(item: $pickingFor) { group in
             ExercisePickerSheet { add($0, to: group.id) }
         }
@@ -131,7 +170,21 @@ struct TemplateEditorSheet: View {
         }
     }
 
-    private func closeSwipe() {
+    private var titleSection: some View {
+        GroupedSection("Title", error: titleError) {
+            TextFieldRow(
+                "Template title", prompt: "CHEST and TRI", text: $draft.title,
+                focus: $focus, equals: .title
+            )
+            // Titles like "TRI" are not typos.
+            .autocorrectionDisabled()
+            .submitLabel(.done)
+            .accessibilityIdentifier("template-title")
+            .needsFixing(titleError != nil)
+        }
+    }
+
+    func closeSwipe() {
         withMotion(.quick, reduceMotion: reduceMotion) { swipedExercise = nil }
     }
 
@@ -150,61 +203,6 @@ struct TemplateEditorSheet: View {
         guard pickingFor != nil else { return }
         pickingFor = nil
         draft.addExercise(exercise, to: group)
-    }
-
-    // MARK: - Reordering
-
-    /// Scrolls while the finger rests near the top or bottom, until the drag ends.
-    private func scrollWhileDragging() async {
-        guard reorder.dragged != nil else { return }
-        focus = nil
-        closeSwipe()
-        let clock = ContinuousClock()
-        var last = clock.now
-        while !Task.isCancelled {
-            try? await Task.sleep(for: .milliseconds(16))
-            let now = clock.now
-            if let y = reorder.scrollPosition(after: (now - last) / .seconds(1)) { scrollPosition.scrollTo(y: y) }
-            last = now
-        }
-    }
-
-    private func drop(_ item: TemplateReorderController.Item) {
-        guard let target = reorder.target(in: draft)?.target else { return }
-        withMotion(.standard, reduceMotion: reduceMotion) {
-            switch (item, target) {
-            case (.exercise(let id), .exercise(let gap)): draft.moveExercise(id, to: gap)
-            case (.group(let id), .group(let gap)): draft.moveGroup(id, to: gap)
-            default: break
-            }
-            reorder.end(item)
-        }
-    }
-
-    /// What VoiceOver's "Move up" or "Move down" does to an exercise. Nil when it can't move.
-    private func move(_ exercise: TemplateDraft.Exercise, up upward: Bool) -> (() -> Void)? {
-        guard let gap = draft.gap(movingExercise: exercise.id, up: upward) else { return nil }
-        return {
-            draft.moveExercise(exercise.id, to: gap)
-            guard let number = draft.groups.firstIndex(where: { $0.id == gap.group }),
-                let place = draft.groups[number].exercises.firstIndex(where: { $0.id == exercise.id })
-            else { return }
-            let count = draft.groups[number].exercises.count
-            announce("Moved to group \(number + 1), \(place + 1) of \(count)")
-        }
-    }
-
-    private func move(_ group: TemplateDraft.Group, up upward: Bool) -> (() -> Void)? {
-        guard let gap = draft.gap(movingGroup: group.id, up: upward) else { return nil }
-        return {
-            draft.moveGroup(group.id, to: gap)
-            guard let place = draft.groups.firstIndex(where: { $0.id == group.id }) else { return }
-            announce("Moved to \(place + 1) of \(draft.groups.count)")
-        }
-    }
-
-    private func announce(_ text: String) {
-        AccessibilityNotification.Announcement(text).post()
     }
 
     // MARK: - Groups
@@ -298,69 +296,60 @@ struct TemplateEditorSheet: View {
     }
 }
 
-// MARK: - Saving
+// MARK: - Reordering
 
 extension TemplateEditorSheet {
-    private var existingTitles: [String] {
-        (try? store.templateTitles(except: template)) ?? []
-    }
-
-    /// What to fix in the title. An empty one isn't called wrong before Save is tapped.
-    private var titleError: String? {
-        if isSaved || (draft.trimmedTitle.isEmpty && checked == nil) { return nil }
-        return draft.titleProblem(existingTitles: existingTitles)?.message
-    }
-
-    /// Saves and closes, or shows everything that needs fixing and goes to the first of it.
-    private func save() {
-        // A second tap while the sheet is closing must not save again.
-        guard !isSaved else { return }
-        if let part = draft.firstPartToFix(existingTitles: existingTitles) {
-            checked = draft.partIDs
-            failedChecks += 1
-            show(part)
-            return
-        }
-        isSaved = true
-        do {
-            if let template {
-                try store.update(template, to: draft)
-                onSave(template)
-            } else {
-                onSave(try store.createTemplate(from: draft))
-            }
-            dismiss()
-        } catch {
-            isSaved = false
-            saveFailed = true
-        }
-    }
-
-    private func show(_ part: TemplateDraft.Part) {
+    /// Scrolls while the finger rests near the top or bottom, until the drag ends.
+    private func scrollWhileDragging() async {
+        guard reorder.dragged != nil else { return }
+        focus = nil
         closeSwipe()
-        switch part {
-        case .title:
-            focus = .title
-        case .groups:
-            focus = nil
-            announce(TemplateDraft.noGroupsMessage)
-        case .group(let id):
-            let problem = draft.groups.first { $0.id == id }?.problems.first
-            if problem == .missingTitle || problem == .titleTooLong {
-                focus = .groupTitle(id)
-            } else {
-                focus = nil
-                scroll(to: .group(id))
-            }
-        case .exercise(let id):
-            focus = nil
-            scroll(to: .exercise(id))
+        let clock = ContinuousClock()
+        var last = clock.now
+        while !Task.isCancelled {
+            try? await Task.sleep(for: .milliseconds(16))
+            let now = clock.now
+            if let y = reorder.scrollPosition(after: (now - last) / .seconds(1)) { scrollPosition.scrollTo(y: y) }
+            last = now
         }
     }
 
-    private func scroll(to part: TemplateReorderController.Part) {
-        guard let y = reorder.scrollPosition(showing: part) else { return }
-        withMotion(.standard, reduceMotion: reduceMotion) { scrollPosition.scrollTo(y: y) }
+    private func drop(_ item: TemplateReorderController.Item) {
+        guard let target = reorder.target(in: draft)?.target else { return }
+        withMotion(.standard, reduceMotion: reduceMotion) {
+            switch (item, target) {
+            case (.exercise(let id), .exercise(let gap)): draft.moveExercise(id, to: gap)
+            case (.group(let id), .group(let gap)): draft.moveGroup(id, to: gap)
+            default: break
+            }
+            reorder.end(item)
+        }
+    }
+
+    /// What VoiceOver's "Move up" or "Move down" does to an exercise. Nil when it can't move.
+    private func move(_ exercise: TemplateDraft.Exercise, up upward: Bool) -> (() -> Void)? {
+        guard let gap = draft.gap(movingExercise: exercise.id, up: upward) else { return nil }
+        return {
+            draft.moveExercise(exercise.id, to: gap)
+            guard let number = draft.groups.firstIndex(where: { $0.id == gap.group }),
+                let place = draft.groups[number].exercises.firstIndex(where: { $0.id == exercise.id })
+            else { return }
+            let count = draft.groups[number].exercises.count
+            announce("Moved to group \(number + 1), \(place + 1) of \(count)")
+        }
+    }
+
+    private func move(_ group: TemplateDraft.Group, up upward: Bool) -> (() -> Void)? {
+        guard let gap = draft.gap(movingGroup: group.id, up: upward) else { return nil }
+        return {
+            draft.moveGroup(group.id, to: gap)
+            guard let place = draft.groups.firstIndex(where: { $0.id == group.id }) else { return }
+            announce("Moved to \(place + 1) of \(draft.groups.count)")
+        }
+    }
+
+    func announce(_ text: String) {
+        AccessibilityNotification.Announcement(text).post()
     }
 }
 
