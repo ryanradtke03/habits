@@ -30,6 +30,14 @@ struct HabitsApp: App {
 
         #if DEBUG
             if DebugFlags.disableAnimations { UIView.setAnimationsEnabled(false) }
+            if DebugFlags.resetSettings {
+                for key in [
+                    AppSettings.weightStepKey, AppSettings.weekStartKey, AppSettings.hapticsKey,
+                    AppSettings.lastBackupKey,
+                ] {
+                    UserDefaults.standard.removeObject(forKey: key)
+                }
+            }
             // Debug only, only when switched on, and only into an empty store.
             if DebugFlags.seedSampleData {
                 do {

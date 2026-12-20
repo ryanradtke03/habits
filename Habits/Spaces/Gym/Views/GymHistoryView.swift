@@ -11,6 +11,9 @@ struct GymHistoryView: View {
 
     @Environment(GymStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// From Settings. Not `@AppStorage`: that redraws History on every write to `UserDefaults`,
+    /// which resets an open plan editor in the workout pushed above it.
+    @State private var weekStart = WeekStart.stored
 
     @State private var deleteFailed = false
 
@@ -34,6 +37,9 @@ struct GymHistoryView: View {
             }
         }
         .scrollEdgeEffectStyle(.soft, for: .vertical)
+        .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)) { _ in
+            if WeekStart.stored != weekStart { weekStart = WeekStart.stored }
+        }
         .alert("Couldn't delete the workout", isPresented: $deleteFailed) {
         } message: {
             Text("It is still in your history. Try again.")
@@ -66,7 +72,7 @@ struct GymHistoryView: View {
                         .listRowBackground(Color.clear)
                 }
             }
-            ForEach(SessionHistory.sections(for: finished)) { section in
+            ForEach(SessionHistory.sections(for: finished, calendar: weekStart.calendar())) { section in
                 Section {
                     ForEach(section.sessions) { session in
                         HistoryRow(session: session) {

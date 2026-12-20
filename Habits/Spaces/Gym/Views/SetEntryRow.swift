@@ -64,7 +64,6 @@ struct SetEntryRow: View {
 /// instead of a weight.
 struct SetValueSteppers: View {
     static let repsRange = 1...999
-    static let weightStep = 5.0
     /// The finest weight that can be typed.
     static let typedWeightStep = 0.25
 
@@ -73,6 +72,9 @@ struct SetValueSteppers: View {
     @Binding var reps: Int
     @Binding var weight: Double?
     let isBodyweight: Bool
+
+    /// How far − and + move the weight, from Settings.
+    @AppStorage(AppSettings.weightStepKey) private var weightStep = AppSettings.defaultWeightStep
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
@@ -96,7 +98,7 @@ struct SetValueSteppers: View {
         } else {
             LabeledControl("Weight (lb)") {
                 NumberEntryStepper(
-                    "\(name) weight in pounds", value: $weight, step: Self.weightStep,
+                    "\(name) weight in pounds", value: $weight, step: weightStep,
                     typedStep: Self.typedWeightStep, range: TemplateDraft.Goal.weightRange)
             }
         }

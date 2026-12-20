@@ -1,0 +1,154 @@
+import SwiftUI
+
+/// App-wide settings, opened from the gear on Home. Every change saves at once and applies
+/// without a restart.
+struct SettingsView: View {
+    static let repositoryURL = URL(string: "https://github.com/ryanradtke03/habits")
+
+    @AppStorage(AppSettings.weightStepKey) private var weightStep = AppSettings.defaultWeightStep
+    @AppStorage(AppSettings.weekStartKey) private var weekStart = WeekStart.followPhone
+    @AppStorage(AppSettings.hapticsKey) private var haptics = true
+    @AppStorage(AppSettings.lastBackupKey) private var lastBackupSeconds = 0.0
+
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    @State private var isExporting = false
+    @State private var isImporting = false
+    private let buildInfo = BuildInfo.current()
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: Spacing.section) {
+                    workout
+                    feedback
+                    data
+                    about
+                }
+                .padding(Spacing.lg)
+            }
+            .background(Color.ds.bg)
+            .navigationTitle("Settings")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
+        .accessibilityIdentifier("settings")
+    }
+
+    private var workout: some View {
+        GroupedSection("Workout", footer: "How far − and + move a weight while logging.") {
+            pickerRow("Weight step", value: WeightText.pounds(weightStep)) {
+                Picker("Weight step", selection: $weightStep) {
+                    ForEach(AppSettings.weightSteps, id: \.self) { step in
+                        Text(WeightText.pounds(step)).tag(step)
+                    }
+                }
+                .labelsHidden()
+                .accessibilityIdentifier("settings-weight-step")
+            }
+            pickerRow("Week starts on", value: weekStart.title) {
+                Picker("Week starts on", selection: $weekStart) {
+                    ForEach(WeekStart.allCases) { option in
+                        Text(option.title).tag(option)
+                    }
+                }
+                .labelsHidden()
+                .accessibilityIdentifier("settings-week-start")
+            }
+        }
+        .pickerStyle(.menu)
+    }
+
+    /// A row with a menu picker. At the largest text sizes the choice goes under its title, in a
+    /// label that wraps instead of being cut off.
+    @ViewBuilder
+    private func pickerRow(
+        _ title: String, value: String, @ViewBuilder picker: () -> some View
+    ) -> some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: Spacing.xs) {
+                Text(title)
+                    .font(Font.ds.body)
+                    .foregroundStyle(Color.ds.text)
+                    .accessibilityHidden(true)
+                Menu {
+                    picker().pickerStyle(.inline)
+                } label: {
+                    HStack(alignment: .firstTextBaseline, spacing: Spacing.xs) {
+                        Text(value)
+                        Image(systemName: "chevron.up.chevron.down")
+                            .font(Font.ds.footnote)
+                    }
+                    .font(Font.ds.body)
+                    .foregroundStyle(Color.ds.primary)
+                    .multilineTextAlignment(.leading)
+                }
+                .accessibilityLabel(title)
+                .accessibilityValue(value)
+            }
+            .padding(.horizontal, Spacing.xl)
+            .padding(.vertical, Spacing.md)
+            .frame(maxWidth: .infinity, minHeight: Spacing.minTapTarget, alignment: .leading)
+        } else {
+            ListRow(title, accessory: picker)
+        }
+    }
+
+    private var feedback: some View {
+        GroupedSection("Feedback") {
+            ListRow("Haptics") {
+                Toggle("Haptics", isOn: $haptics)
+                    .labelsHidden()
+                    .tint(Color.ds.primary)
+                    .accessibilityIdentifier("settings-haptics")
+            }
+        }
+    }
+
+    private var data: some View {
+        let lastBackup = BackupReminder.date(fromStored: lastBackupSeconds)
+        return GroupedSection(
+            "Data",
+            footer: "Backups saved in the app are deleted with it. Save them to iCloud Drive or a computer."
+        ) {
+            if BackupReminder.isDue(lastBackup: lastBackup) {
+                ListRow(
+                    lastBackup == nil ? "No backup yet" : "Time for a backup",
+                    subtitle: lastBackup == nil
+                        ? "Your workouts are only on this phone."
+                        : "Your last backup is over 14 days old.",
+                    icon: "exclamationmark.triangle"
+                )
+                .accessibilityIdentifier("settings-backup-reminder")
+            }
+            ListRow("Export backup", icon: "square.and.arrow.up") { isExporting = true }
+            ListRow("Import backup", icon: "square.and.arrow.down") { isImporting = true }
+            ListRow(
+                "Last backup",
+                value: lastBackup?.formatted(date: .abbreviated, time: .shortened) ?? "Never"
+            )
+        }
+    }
+
+    private var about: some View {
+        GroupedSection("About") {
+            ListRow("Version", value: BuildInfo.version())
+            ListRow("Built", value: buildInfo.builtAt.formatted(date: .abbreviated, time: .shortened))
+            ListRow("Install expires", value: buildInfo.expiresAt.formatted(date: .abbreviated, time: .shortened))
+            if let url = Self.repositoryURL {
+                ListRow("Source on GitHub", icon: "link", showsChevron: true) { openURL(url) }
+            }
+        }
+    }
+}
+
+#Preview {
+    SettingsView()
+        .preferredColorScheme(.dark)
+}

@@ -8,6 +8,8 @@ struct AppHomeView: View {
     /// Called with the space the user tapped. Routing is wired up by the caller.
     var onOpen: (SpaceID) -> Void = { _ in }
 
+    @State private var showingSettings = false
+
     var body: some View {
         ScrollView {
             VStack(spacing: Spacing.md) {
@@ -19,6 +21,15 @@ struct AppHomeView: View {
             .padding(.top, Spacing.sm)
         }
         .navigationTitle("Habits")
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Button("Settings", systemImage: "gearshape") { showingSettings = true }
+                    .accessibilityIdentifier("settings-button")
+            }
+        }
+        .sheet(isPresented: $showingSettings) {
+            SettingsView()
+        }
     }
 }
 
