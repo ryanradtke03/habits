@@ -24,13 +24,16 @@ struct SessionLogView: View {
     @State private var saveFailed = false
 
     var body: some View {
-        let detail = SessionDetail(session)
+        let detail = SessionDetail(session, noteRevision: store.noteRevision)
 
         ScrollView {
             VStack(spacing: Spacing.md) {
                 ForEach(detail.groups) { group in
-                    SessionGroupHeader(group: group)
-                        .padding(.top, group.id == detail.groups.first?.id ? 0 : Spacing.lg)
+                    SessionGroupHeader(group: group) { note in
+                        guard let model: SessionGroup = store.model(group.id) else { return }
+                        save { try store.setNote(note, on: model) }
+                    }
+                    .padding(.top, group.id == detail.groups.first?.id ? 0 : Spacing.lg)
                     ForEach(group.exercises) { exercise in
                         LogExerciseCard(
                             exercise: exercise, prefill: prefill(for: exercise.id), openSet: openSet,
@@ -90,7 +93,7 @@ struct SessionLogView: View {
                 guard let set: SetEntry = store.model(set) else { return }
                 save { try store.update(set, reps: reps, weight: weight) }
             },
-            setNote: { set, note in
+            setSetNote: { set, note in
                 guard let set: SetEntry = store.model(set) else { return }
                 save { try store.setNote(note, on: set) }
             },
@@ -100,6 +103,10 @@ struct SessionLogView: View {
                     try withMotion(.standard, reduceMotion: reduceMotion) { try store.delete(set) }
                     if openSet == id { openSet = nil }
                 }
+            },
+            setNote: { note in
+                guard let exercise = model(id) else { return }
+                save { try store.setNote(note, on: exercise) }
             }
         )
     }
@@ -180,19 +187,31 @@ private struct ElapsedTime: View {
     }
 }
 
-/// A group's title and note, above its exercises.
+/// A group's title and note, above its exercises. The note can be added or changed in place.
 private struct SessionGroupHeader: View {
     let group: SessionDetail.Group
+    /// Saves the note as it is typed.
+    let onSaveNote: (String) -> Void
+
+    @State private var isEditingNote = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.xs) {
-            SectionHeader(group.title)
-            if !group.note.isEmpty {
-                Text(group.note)
-                    .font(Font.ds.subheadline)
-                    .foregroundStyle(Color.ds.text)
-                    .padding(.horizontal, Spacing.xl)
+        VStack(alignment: .leading, spacing: 0) {
+            SectionHeader(group.title) {
+                if group.note.isEmpty && !isEditingNote {
+                    Button("Add note") { isEditingNote = true }
+                        .foregroundStyle(Color.ds.primary)
+                        .frame(minWidth: Spacing.minTapTarget, minHeight: Spacing.minTapTarget, alignment: .trailing)
+                        .contentShape(.rect)
+                        .accessibilityLabel("Add a note to \(group.title)")
+                }
             }
+            .frame(minHeight: Spacing.minTapTarget)
+            EditableNote(
+                label: "Note for \(group.title)", addTitle: nil, note: group.note, isEditing: $isEditingNote,
+                onSave: onSaveNote
+            )
+            .padding(.horizontal, isEditingNote ? 0 : Spacing.xl)
         }
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)

@@ -12,8 +12,10 @@ struct LogExerciseActions {
     /// Saves a set's reps and weight.
     var setValues: (PersistentIdentifier, Int, Double?) -> Void
     /// Saves a set's note as it is typed.
-    var setNote: (PersistentIdentifier, String) -> Void
+    var setSetNote: (PersistentIdentifier, String) -> Void
     var deleteSet: (PersistentIdentifier) -> Void
+    /// Saves the exercise's note as it is typed.
+    var setNote: (String) -> Void
 }
 
 /// One exercise while working out: its name, goal, note and how many sets are done. Tapping it
@@ -29,6 +31,7 @@ struct LogExerciseCard: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// The set whose Delete button is showing after a swipe.
     @State private var swipedSet: PersistentIdentifier?
+    @State private var isEditingNote = false
 
     private var isExpanded: Bool { prefill != nil }
 
@@ -36,6 +39,12 @@ struct LogExerciseCard: View {
         GroupedSection {
             header
             if let prefill {
+                EditableNote(
+                    label: "Note for \(exercise.name)", addTitle: "Add exercise note", note: exercise.note,
+                    isEditing: $isEditingNote, onSave: actions.setNote
+                )
+                .padding(.horizontal, Spacing.xl)
+                .padding(.vertical, Spacing.xs)
                 ExerciseTotalsRow(totals: ExerciseTotals(exercise))
                 ForEach(Array(exercise.sets.enumerated()), id: \.element.id) { index, set in
                     if set.id == openSet {
@@ -106,7 +115,8 @@ struct LogExerciseCard: View {
                     .foregroundStyle(
                         totals.isGoalMet ? AnyShapeStyle(Color.ds.primary) : AnyShapeStyle(Color.ds.textSecondary))
             }
-            if !exercise.note.isEmpty {
+            // When expanded, it can be changed below.
+            if !isExpanded, !exercise.note.isEmpty {
                 Text(exercise.note)
                     .font(Font.ds.subheadline)
                     .foregroundStyle(Color.ds.text)
@@ -173,6 +183,6 @@ private struct SetEditor: View {
         .padding(.vertical, Spacing.md)
         .onChange(of: reps) { actions.setValues(set.id, reps, weight) }
         .onChange(of: weight) { actions.setValues(set.id, reps, weight) }
-        .onChange(of: note) { actions.setNote(set.id, note) }
+        .onChange(of: note) { actions.setSetNote(set.id, note) }
     }
 }
