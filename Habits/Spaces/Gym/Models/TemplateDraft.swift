@@ -77,6 +77,28 @@ struct TemplateDraft: Equatable {
 }
 
 extension TemplateDraft {
+    /// A copy of a saved template to edit. The template itself doesn't change until it is saved.
+    init(_ template: WorkoutTemplate) {
+        title = template.title
+        groups = template.orderedGroups.map { group in
+            Group(
+                title: group.title,
+                note: group.note,
+                exercises: group.orderedExercises.compactMap { exercise in
+                    // The app never deletes exercises, so there always is one.
+                    guard let definition = exercise.exerciseDef else { return nil }
+                    return Exercise(
+                        definition: definition,
+                        goal: Goal(
+                            sets: exercise.goalSets, reps: exercise.goalReps,
+                            weight: exercise.goalWeight, isBodyweight: exercise.isBodyweight
+                        )
+                    )
+                }
+            )
+        }
+    }
+
     /// A part of the template that needs fixing before it can be saved.
     enum Part: Equatable {
         case title

@@ -535,8 +535,8 @@ final class HabitsUITests: XCTestCase {
     func testSearchingTheLibraryFindsTitlesAndExercises() throws {
         let app = launchGym(seeded: true)
         app.buttons["gym-tab-library"].tap()
-        let legs = app.staticTexts["LEGS"]
-        let shoulders = app.staticTexts["SHOULDERS"]
+        let legs = app.buttons["LEGS"]
+        let shoulders = app.buttons["SHOULDERS"]
         XCTAssertTrue(legs.waitForExistence(timeout: 5))
 
         _ = search(app, for: "squat")
@@ -992,6 +992,64 @@ final class HabitsUITests: XCTestCase {
         for other in ["CHEST and TRI", "LEGS"] {
             XCTAssertLessThan(arms.frame.minY, element(app, labelContaining: other).frame.minY)
         }
+    }
+
+    @MainActor
+    func testEditingATemplateLeavesPastWorkoutsAlone() throws {
+        let app = launchGym(seeded: true)
+        app.buttons["gym-tab-library"].tap()
+        let legs = app.buttons["LEGS"]
+        XCTAssertTrue(legs.waitForExistence(timeout: 5))
+        legs.tap()
+
+        // Filled in, without the keyboard. Nothing changed, so Cancel doesn't ask.
+        let editor = app.navigationBars["Edit template"]
+        let title = app.textFields["template-title"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 5))
+        XCTAssertEqual(title.value as? String, "LEGS")
+        XCTAssertEqual(app.textFields["group-1-title"].value as? String, "Main")
+        XCTAssertTrue(app.buttons["Squat, 5 × 5 @ 225 lb"].exists)
+        XCTAssertFalse(app.keyboards.firstMatch.exists)
+        editor.buttons["Cancel"].tap()
+        XCTAssertTrue(editor.waitForNonExistence(timeout: 5))
+
+        // Changes are asked about, and discarding them keeps the template as it was.
+        func rename() {
+            legs.tap()
+            XCTAssertTrue(editor.waitForExistence(timeout: 5))
+            title.tap()
+            XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+            app.typeText(" DAY")
+            XCTAssertEqual(title.value as? String, "LEGS DAY")
+        }
+        rename()
+        editor.buttons["Cancel"].tap()
+        XCTAssertTrue(app.buttons["Discard changes"].waitForExistence(timeout: 5))
+        app.buttons["Discard changes"].tap()
+        XCTAssertTrue(editor.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(legs.exists)
+
+        rename()
+        app.buttons["Squat, 5 × 5 @ 225 lb"].tap()
+        let goal = app.navigationBars["Goal"]
+        XCTAssertTrue(goal.waitForExistence(timeout: 5))
+        app.buttons["Increase weight in pounds"].tap()
+        goal.buttons["Done"].tap()
+        XCTAssertTrue(goal.waitForNonExistence(timeout: 5))
+        editor.buttons["Save"].tap()
+        XCTAssertTrue(editor.waitForNonExistence(timeout: 5))
+        let renamed = app.buttons["LEGS DAY"]
+        XCTAssertTrue(renamed.waitForExistence(timeout: 5))
+        XCTAssertFalse(legs.exists)
+        renamed.tap()
+        XCTAssertTrue(app.buttons["Squat, 5 × 5 @ 227.5 lb"].waitForExistence(timeout: 5))
+        editor.buttons["Cancel"].tap()
+        XCTAssertTrue(editor.waitForNonExistence(timeout: 5))
+
+        // Past workouts keep the old name.
+        app.buttons["gym-tab-history"].tap()
+        XCTAssertNotNil(tappable(app, labelContaining: "LEGS"))
+        XCTAssertFalse(element(app, labelContaining: "LEGS DAY").exists)
     }
 
     @MainActor

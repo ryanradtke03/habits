@@ -6,6 +6,7 @@ struct GymLibraryView: View {
     var search: GymSearch?
     /// The template just created. The list goes to its top, where that one is.
     var newTemplate: WorkoutTemplate?
+    let onEdit: (WorkoutTemplate) -> Void
     /// Runs when "Create template" is tapped, in the list or in the empty state.
     let onCreateTemplate: () -> Void
 
@@ -59,7 +60,7 @@ struct GymLibraryView: View {
                 }
                 GroupedSection {
                     ForEach(templates) { template in
-                        ListRow(template.title)
+                        ListRow(template.title, showsChevron: true) { onEdit(template) }
                     }
                 }
             }
@@ -69,7 +70,7 @@ struct GymLibraryView: View {
 }
 
 #Preview(traits: .sampleData) {
-    GymLibraryView {}
+    GymLibraryView(onEdit: { _ in }, onCreateTemplate: {})
         .background(Color.ds.bg)
         .preferredColorScheme(.dark)
 }

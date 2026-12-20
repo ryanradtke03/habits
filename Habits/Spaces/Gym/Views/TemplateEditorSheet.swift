@@ -1,13 +1,16 @@
 import SwiftUI
 
-/// The sheet that builds a workout template: a title, then groups of exercises.
+/// The sheet that builds or edits a workout template: a title, then groups of exercises.
 struct TemplateEditorSheet: View {
-    /// Runs with the new template as the sheet closes.
-    var onSave: (WorkoutTemplate) -> Void = { _ in }
+    /// The saved template being edited. Nil for a new one.
+    private let template: WorkoutTemplate?
+    private let onSave: (WorkoutTemplate) -> Void
 
     @Environment(GymStore.self) private var store
 
-    @State private var draft = TemplateDraft()
+    @State private var draft: TemplateDraft
+    /// The draft as it was when the sheet opened.
+    @State private var original: TemplateDraft
     /// The group to put the cursor in as soon as it is on screen.
     @State private var newGroup: TemplateDraft.Group.ID?
     /// The group the exercise picker is open for.
@@ -34,8 +37,23 @@ struct TemplateEditorSheet: View {
         case groupTitle(TemplateDraft.Group.ID)
     }
 
+    /// - Parameters:
+    ///   - template: The saved template to edit. Leave it out to make a new one.
+    ///   - onSave: Runs with the saved template as the sheet closes.
+    init(editing template: WorkoutTemplate? = nil, onSave: @escaping (WorkoutTemplate) -> Void = { _ in }) {
+        self.template = template
+        self.onSave = onSave
+        let draft = template.map(TemplateDraft.init) ?? TemplateDraft()
+        _draft = State(initialValue: draft)
+        _original = State(initialValue: draft)
+    }
+
     var body: some View {
-        SheetScaffold("Create template", hasChanges: !draft.isEmpty, discarding: "this template") {
+        SheetScaffold(
+            template == nil ? "Create template" : "Edit template",
+            hasChanges: template == nil ? !draft.isEmpty : draft != original,
+            discarding: template == nil ? "this template" : "changes"
+        ) {
             ScrollView {
                 VStack(spacing: Spacing.section) {
                     GroupedSection("Title", error: titleError) {
@@ -100,7 +118,8 @@ struct TemplateEditorSheet: View {
         } message: {
             Text("Nothing was lost. Try again.")
         }
-        .onAppear { focus = .title }
+        // A saved template opens to be read first, so the keyboard stays away.
+        .onAppear { if template == nil { focus = .title } }
         .sheet(item: $pickingFor) { group in
             ExercisePickerSheet { add($0, to: group.id) }
         }
@@ -283,7 +302,7 @@ struct TemplateEditorSheet: View {
 
 extension TemplateEditorSheet {
     private var existingTitles: [String] {
-        ((try? store.templates()) ?? []).map(\.title)
+        (try? store.templateTitles(except: template)) ?? []
     }
 
     /// What to fix in the title. An empty one isn't called wrong before Save is tapped.
@@ -304,7 +323,12 @@ extension TemplateEditorSheet {
         }
         isSaved = true
         do {
-            onSave(try store.createTemplate(from: draft))
+            if let template {
+                try store.update(template, to: draft)
+                onSave(template)
+            } else {
+                onSave(try store.createTemplate(from: draft))
+            }
             dismiss()
         } catch {
             isSaved = false
@@ -340,7 +364,7 @@ extension TemplateEditorSheet {
     }
 }
 
-#Preview(traits: .sampleData) {
+#Preview("New", traits: .sampleData) {
     TemplateEditorSheet()
         .spaceTheme(.gym)
         .preferredColorScheme(.dark)

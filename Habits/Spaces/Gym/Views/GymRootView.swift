@@ -78,6 +78,8 @@ struct GymRootView: View {
                     selection = .library
                     willOfferStart = true
                 }
+            case .editTemplate(let template):
+                TemplateEditorSheet(editing: template)
             }
         }
         .alert("Start this workout now?", isPresented: $isOfferingStart, presenting: newTemplate) { template in
@@ -168,7 +170,12 @@ struct GymRootView: View {
         case .history:
             GymHistoryView(search: search, onOpen: open, onStartWorkout: startWorkout)
         case .library:
-            GymLibraryView(search: search, newTemplate: newTemplate) { sheet = .createTemplate }
+            GymLibraryView(search: search, newTemplate: newTemplate) { template in
+                isSearchFocused = false
+                sheet = .editTemplate(template)
+            } onCreateTemplate: {
+                sheet = .createTemplate
+            }
         }
     }
 }

@@ -81,6 +81,11 @@ final class GymStore {
         return all.sorted { ($0.lastUsedAt ?? $0.createdAt) > ($1.lastUsedAt ?? $1.createdAt) }
     }
 
+    /// The names already taken, for a new template or for changes to `template`.
+    func templateTitles(except template: WorkoutTemplate? = nil) throws -> [String] {
+        try templates().filter { $0 != template }.map(\.title)
+    }
+
     /// Every exercise in the library, most recently used in a workout first; never-used ones last.
     /// Ties are in name order.
     func exercises() throws -> [ExerciseDef] {
@@ -124,12 +129,37 @@ final class GymStore {
     /// fails, nothing is added and the error is thrown.
     @discardableResult
     func createTemplate(from draft: TemplateDraft, at date: Date = .now) throws -> WorkoutTemplate {
-        guard draft.firstPartToFix(existingTitles: try templates().map(\.title)) == nil else {
+        guard draft.firstPartToFix(existingTitles: try templateTitles()) == nil else {
             throw GymStoreError.incompleteTemplate
         }
 
         let template = WorkoutTemplate(title: draft.trimmedTitle, createdAt: date)
         context.insert(template)
+        addGroups(of: draft, to: template)
+        try saveOrRollBack()
+        return template
+    }
+
+    /// Saves an edited draft over its template. Workouts already started from it keep their own
+    /// copies, so only future ones change.
+    ///
+    /// Throws `GymStoreError.incompleteTemplate` if something in it still needs fixing. If saving
+    /// fails, the template goes back to how it was and the error is thrown.
+    func update(_ template: WorkoutTemplate, to draft: TemplateDraft) throws {
+        guard draft.firstPartToFix(existingTitles: try templateTitles(except: template)) == nil else {
+            throw GymStoreError.incompleteTemplate
+        }
+
+        template.title = draft.trimmedTitle
+        // Nothing else points at a template's groups, so new ones can take their place.
+        let oldGroups = template.groups
+        template.groups = []
+        oldGroups.forEach(context.delete)
+        addGroups(of: draft, to: template)
+        try saveOrRollBack()
+    }
+
+    private func addGroups(of draft: TemplateDraft, to template: WorkoutTemplate) {
         for (groupOrder, draftGroup) in draft.groups.enumerated() {
             let group = TemplateGroup(title: draftGroup.trimmedTitle, note: draftGroup.trimmedNote, order: groupOrder)
             template.groups.append(group)
@@ -147,8 +177,6 @@ final class GymStore {
                 )
             }
         }
-        try saveOrRollBack()
-        return template
     }
 
     /// Starts a session that copies every group, exercise and goal from the template, in order.

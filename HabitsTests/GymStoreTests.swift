@@ -213,6 +213,73 @@ struct GymStoreTests {
         #expect(try store.templates().count == 1)
     }
 
+    @Test func aDraftOfASavedTemplateHasEverythingInOrder() throws {
+        let draft = TemplateDraft(try store.createTemplate(from: makeDraft()))
+
+        #expect(draft.title == "PUSH")
+        #expect(draft.groups.map(\.title) == ["CHEST", "TRI"])
+        #expect(draft.groups.map(\.note) == ["Superset", ""])
+        #expect(draft.groups[0].exercises.map(\.definition.movement) == ["Bench Press", "Dips"])
+        #expect(draft.groups[0].exercises.map(\.goal.text) == ["4 × 8 @ 135 lb", "3 × 12 @ BW"])
+        #expect(draft.firstPartToFix(existingTitles: []) == nil)
+    }
+
+    @Test func editingATemplateChangesOnlyFutureWorkouts() throws {
+        let template = try store.createTemplate(from: makeDraft())
+        let past = try store.startSession(from: template)
+        try store.logSet(on: past.orderedGroups[0].orderedExercises[0], reps: 8, weight: 135)
+        try store.finish(past)
+
+        // Bench goes up and below dips, TRI goes away and BACK comes in, under a new name.
+        var draft = TemplateDraft(template)
+        draft.title = "PUSH and PULL"
+        draft.groups[0].exercises[0].goal.weight = 145
+        draft.groups[0].exercises.swapAt(0, 1)
+        draft.removeGroup(draft.groups[1].id)
+        let back = draft.addGroup()
+        draft.groups[1].title = "BACK"
+        draft.addExercise(try store.findOrCreateExercise(movement: "Row", variant: nil), to: back)
+        draft.groups[1].exercises[0].goal.weight = 95
+        try store.update(template, to: draft)
+
+        // A second context sees only what was really saved, with nothing left behind.
+        let fresh = ModelContext(context.container)
+        #expect(try fresh.fetchCount(FetchDescriptor<WorkoutTemplate>()) == 1)
+        #expect(try fresh.fetchCount(FetchDescriptor<TemplateGroup>()) == 2)
+        #expect(try fresh.fetchCount(FetchDescriptor<TemplateExercise>()) == 3)
+        let saved = try #require(try fresh.fetch(FetchDescriptor<WorkoutTemplate>()).first)
+        #expect(saved.title == "PUSH and PULL")
+        #expect(saved.orderedGroups.map(\.title) == ["CHEST", "BACK"])
+        #expect(saved.orderedGroups[0].orderedExercises.map(\.goalWeight) == [nil, 145])
+
+        let kept = try #require(try fresh.fetch(FetchDescriptor<Session>()).first)
+        #expect(kept.title == "PUSH")
+        #expect(kept.orderedGroups.map(\.title) == ["CHEST", "TRI"])
+        #expect(kept.orderedGroups[0].orderedExercises.map(\.goalWeight) == [135, nil])
+        #expect(kept.orderedGroups[0].orderedExercises[0].sets.count == 1)
+        #expect(kept.template?.title == "PUSH and PULL")
+
+        let next = try store.startSession(from: template)
+        #expect(next.title == "PUSH and PULL")
+        #expect(next.orderedGroups.map(\.title) == ["CHEST", "BACK"])
+    }
+
+    @Test func anEditedTemplateKeepsItsOwnNameButNotAnothers() throws {
+        let template = try store.createTemplate(from: makeDraft())
+        context.insert(WorkoutTemplate(title: "LEGS"))
+        try store.save()
+
+        var draft = TemplateDraft(template)
+        draft.title = "Push"
+        try store.update(template, to: draft)
+        #expect(template.title == "Push")
+
+        draft.title = "legs"
+        #expect(throws: GymStoreError.incompleteTemplate) { try store.update(template, to: draft) }
+        #expect(template.title == "Push")
+        #expect(template.groups.count == 2)
+    }
+
     @Test func exercisesAreMostRecentlyUsedFirstThenByName() throws {
         func use(_ exercise: ExerciseDef, at date: Date) {
             let session = Session(title: "Workout", createdAt: date, status: .finished)
