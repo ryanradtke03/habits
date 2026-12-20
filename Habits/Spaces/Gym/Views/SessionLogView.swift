@@ -13,6 +13,8 @@ struct SessionLogView: View {
 
     /// The one exercise that is open.
     @State private var expanded: PersistentIdentifier?
+    /// The logged set open for changes, in the open exercise.
+    @State private var openSet: PersistentIdentifier?
     @State private var scrollPosition = ScrollPosition(idType: PersistentIdentifier.self)
     /// The number pad is opening for the next set's reps or weight.
     @State private var isOpeningNumberPad = false
@@ -30,11 +32,10 @@ struct SessionLogView: View {
                     SessionGroupHeader(group: group)
                         .padding(.top, group.id == detail.groups.first?.id ? 0 : Spacing.lg)
                     ForEach(group.exercises) { exercise in
-                        LogExerciseCard(exercise: exercise, prefill: prefill(for: exercise.id)) {
-                            toggle(exercise.id)
-                        } onLog: { reps, weight in
-                            log(reps, weight, on: exercise.id)
-                        }
+                        LogExerciseCard(
+                            exercise: exercise, prefill: prefill(for: exercise.id), openSet: openSet,
+                            actions: actions(for: exercise.id)
+                        )
                         .id(exercise.id)
                     }
                 }
@@ -80,10 +81,23 @@ struct SessionLogView: View {
         id == expanded ? model(id).map { SetPrefill(for: $0) } : nil
     }
 
+    private func actions(for id: PersistentIdentifier) -> LogExerciseActions {
+        LogExerciseActions(
+            toggle: { toggle(id) },
+            log: { reps, weight, note in log(reps, weight, note, on: id) },
+            openSet: { set in withMotion(.standard, reduceMotion: reduceMotion) { openSet = set } },
+            setNote: { set, note in
+                guard let set: SetEntry = store.model(set) else { return }
+                save { try store.setNote(note, on: set) }
+            }
+        )
+    }
+
     /// Opens an exercise and closes the one that was open, or closes it if it is the open one.
     private func toggle(_ id: PersistentIdentifier) {
         withMotion(.standard, reduceMotion: reduceMotion) {
             expanded = expanded == id ? nil : id
+            openSet = nil
             // Closing one above moves the rest up, so make sure the open one is on screen.
             if expanded != nil { scrollPosition.scrollTo(id: id) }
         }
@@ -97,11 +111,11 @@ struct SessionLogView: View {
         }
     }
 
-    private func log(_ reps: Int, _ weight: Double?, on id: PersistentIdentifier) {
+    private func log(_ reps: Int, _ weight: Double?, _ note: String, on id: PersistentIdentifier) {
         guard let exercise = model(id) else { return }
         save {
             try withMotion(.bounce, reduceMotion: reduceMotion) {
-                _ = try store.logNextSet(on: exercise, reps: reps, weight: weight)
+                _ = try store.logNextSet(on: exercise, reps: reps, weight: weight, note: note)
             }
             loggedCount += 1
             closeKeyboard()

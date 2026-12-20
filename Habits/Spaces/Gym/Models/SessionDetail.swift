@@ -40,6 +40,12 @@ struct SessionDetail: Equatable {
     var note: String
     var groups: [Group]
 
+    /// Pass `GymStore.noteRevision` where notes are typed, so the copy is made again when one is
+    /// saved.
+    init(_ session: Session, noteRevision _: Int) {
+        self.init(session)
+    }
+
     init(_ session: Session) {
         title = session.title
         status = session.status

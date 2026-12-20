@@ -25,6 +25,10 @@ final class GymStore {
     /// Goes up on every save. Queries read it, so a view that runs one updates after a write.
     private var revision = 0
 
+    /// Goes up when a note is saved. Only the workout screen shows notes as they are typed, so it
+    /// alone reads this, and lists don't refresh on every key.
+    var noteRevision = 0
+
     /// Saves and refreshes every view that ran a query. Use this instead of `context.save()`.
     func save() throws {
         try context.save()

@@ -7,13 +7,15 @@ struct SetEntryRow: View {
     let number: Int
     let prefill: SetPrefill
     let isBodyweight: Bool
-    /// Logs a set with these reps and weight.
-    let onLog: (Int, Double?) -> Void
+    /// Logs a set with these reps, weight and note.
+    let onLog: (Int, Double?, String) -> Void
 
     @State private var reps: Int
     @State private var weight: Double?
+    @State private var note = ""
+    @State private var isAddingNote = false
 
-    init(number: Int, prefill: SetPrefill, isBodyweight: Bool, onLog: @escaping (Int, Double?) -> Void) {
+    init(number: Int, prefill: SetPrefill, isBodyweight: Bool, onLog: @escaping (Int, Double?, String) -> Void) {
         self.number = number
         self.prefill = prefill
         self.isBodyweight = isBodyweight
@@ -28,12 +30,29 @@ struct SetEntryRow: View {
                 .font(Font.ds.footnote)
                 .foregroundStyle(Color.ds.textSecondary)
             SetValueSteppers(name: "Next set", reps: $reps, weight: $weight, isBodyweight: isBodyweight)
-            PillButton("Log set \(number)", systemImage: "checkmark") { onLog(reps, weight) }
+            HStack(spacing: Spacing.md) {
+                PillButton("Log set \(number)", systemImage: "checkmark") { onLog(reps, weight, note) }
+                if !isAddingNote {
+                    Button("Add note") { isAddingNote = true }
+                        .font(Font.ds.subheadline)
+                        .foregroundStyle(Color.ds.primary)
+                        .frame(minWidth: Spacing.minTapTarget, minHeight: Spacing.minTapTarget)
+                        .accessibilityLabel("Add a note to set \(number)")
+                }
+            }
+            // Under the button, so the keyboard never covers the button while the note is typed.
+            if isAddingNote {
+                LineNoteField("Note for set \(number)", text: $note, startsFocused: true) {
+                    if note.trimmed.isEmpty { isAddingNote = false }
+                }
+            }
         }
         .onChange(of: prefill) {
             // A set was logged or deleted.
             reps = prefill.reps
             weight = prefill.weight
+            note = ""
+            isAddingNote = false
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, Spacing.xl)

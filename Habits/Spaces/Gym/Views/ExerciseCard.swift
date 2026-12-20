@@ -71,16 +71,21 @@ struct ExerciseCard: View {
 struct LoggedSetRow: View {
     let number: Int
     let set: SessionDetail.LoggedSet
+    /// Runs when it is tapped. Nil when it can't be.
+    var action: (() -> Void)?
 
     var body: some View {
         ListRow(
             set.text,
             subtitle: set.note.isEmpty ? nil : set.note,
             icon: "\(number).circle",
-            value: set.timeText
+            value: set.timeText,
+            action: action
         )
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(set.accessibilityLabel(number: number))
+        .accessibilityAddTraits(action == nil ? [] : .isButton)
+        .accessibilityAction { action?() }
     }
 }
 
