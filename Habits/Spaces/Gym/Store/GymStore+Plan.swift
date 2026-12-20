@@ -103,4 +103,35 @@ extension GymStore {
         oldGroups.filter { !keptGroups.contains($0.persistentModelID) }.forEach(context.delete)
         try saveOrRollBack()
     }
+
+    /// Writes a workout's groups, exercises, order and goals to its template, so the next workout
+    /// starts the same way. Group notes stay the template's own, and new groups get none. The
+    /// workout itself doesn't change.
+    ///
+    /// If saving fails, the template goes back to how it was and the error is thrown.
+    func updateTemplate(from session: Session) throws {
+        guard let template = session.template else { return }
+
+        // A workout's group notes are about that day. Match the template's by title, in order.
+        var notes: [String: [String]] = [:]
+        for group in template.orderedGroups {
+            notes[group.title.trimmed.lowercased(), default: []].append(group.note)
+        }
+        var draft = TemplateDraft(session)
+        for index in draft.groups.indices {
+            let key = draft.groups[index].title.trimmed.lowercased()
+            if var queue = notes[key], !queue.isEmpty {
+                draft.groups[index].note = queue.removeFirst()
+                notes[key] = queue
+            } else {
+                draft.groups[index].note = ""
+            }
+        }
+
+        let oldGroups = template.groups
+        template.groups = []
+        oldGroups.forEach(context.delete)
+        addGroups(of: draft, to: template)
+        try saveOrRollBack()
+    }
 }
