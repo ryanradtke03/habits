@@ -1434,6 +1434,53 @@ final class HabitsUITests: XCTestCase {
             element(app, labelContaining: "Bench Press, Goal 4 × 8 · 185 lb, 3 of 4 sets").waitForExistence(timeout: 5))
     }
 
+    @MainActor
+    func testFinishingShowsTheSummaryAndReturnsToHistory() throws {
+        let app = resumeSampleWorkout()
+
+        app.buttons["Finish"].tap()
+        XCTAssertTrue(app.staticTexts["Finish with sets remaining?"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["14 goal sets aren't logged yet."].exists)
+        app.buttons["Finish workout"].tap()
+
+        XCTAssertTrue(app.descendants(matching: .any)["gym-workout-summary"].waitForExistence(timeout: 5))
+        for text in ["Exercises completed", "0 of 5", "Total sets", "Total reps", "16", "Bench Press, 2 of 4 sets"] {
+            XCTAssertTrue(element(app, labelContaining: text).exists, text)
+        }
+        // Nothing in the plan changed, so there's nothing to ask.
+        XCTAssertFalse(app.staticTexts["Update template?"].exists)
+
+        app.buttons["Done"].tap()
+        XCTAssertTrue(app.buttons["gym-tab-history"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["gym-tab-history"].isSelected)
+        XCTAssertFalse(app.buttons["Resume"].exists)
+        XCTAssertTrue(element(app, labelContaining: "CHEST and TRI").exists)
+    }
+
+    @MainActor
+    func testUpdatingTheTemplateAfterChangingThePlan() throws {
+        let app = resumeSampleWorkout()
+        app.buttons["Add Exercise"].tap()
+        app.buttons["Triceps"].tap()
+        app.buttons["Squat"].tap()
+        XCTAssertTrue(app.staticTexts["Goal"].waitForExistence(timeout: 5))
+        app.buttons["Done"].tap()
+        XCTAssertTrue(app.buttons["Log set 1"].waitForExistence(timeout: 5))
+
+        app.buttons["Finish"].tap()
+        app.buttons["Finish workout"].tap()
+        XCTAssertTrue(app.staticTexts["Update template?"].waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, labelContaining: "Added Squat to Triceps").exists)
+        app.buttons["Update template"].tap()
+        XCTAssertTrue(element(app, labelContaining: "Template updated").waitForExistence(timeout: 5))
+        app.buttons["Done"].tap()
+
+        // The next CHEST and TRI starts with Squat.
+        app.buttons["gym-tab-library"].tap()
+        element(app, labelContaining: "CHEST and TRI").tap()
+        XCTAssertTrue(app.buttons["Squat, 5 × 5 @ 225 lb"].waitForExistence(timeout: 5))
+    }
+
     /// Taps a button once it stops moving. Opening an exercise scrolls it into view.
     @MainActor
     private func tapWhenSettled(_ button: XCUIElement) {

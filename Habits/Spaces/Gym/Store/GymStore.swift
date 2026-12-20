@@ -172,7 +172,7 @@ final class GymStore {
         try saveOrRollBack()
     }
 
-    private func addGroups(of draft: TemplateDraft, to template: WorkoutTemplate) {
+    func addGroups(of draft: TemplateDraft, to template: WorkoutTemplate) {
         for (groupOrder, draftGroup) in draft.groups.enumerated() {
             let group = TemplateGroup(title: draftGroup.trimmedTitle, note: draftGroup.trimmedNote, order: groupOrder)
             template.groups.append(group)
