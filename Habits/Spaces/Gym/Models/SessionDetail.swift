@@ -57,6 +57,14 @@ struct SessionDetail: Equatable {
     }
 }
 
+extension SessionDetail {
+    /// The day and time it started, e.g. "Fri, Dec 11 · 5:30 PM".
+    var startText: String {
+        let day = startedAt.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
+        return "\(day) · \(startedAt.formatted(date: .omitted, time: .shortened))"
+    }
+}
+
 extension SessionDetail.Exercise {
     init(_ exercise: SessionExercise) {
         id = exercise.persistentModelID
@@ -106,6 +114,11 @@ struct ExerciseTotals: Equatable {
 
     /// "3/4". Going past the goal is allowed, so this can read "5/4".
     var setsText: String { "\(setsDone)/\(goalSets)" }
+
+    /// "3 of 4 sets". Going past the goal is allowed, so this can read "5 of 4 sets".
+    var progressText: String { "\(setsDone) of \(goalSets) \(goalSets == 1 ? "set" : "sets")" }
+
+    var isGoalMet: Bool { setsDone >= goalSets }
 
     /// "185 lb", "BW", or a dash when nothing was weighed.
     var topWeightText: String {

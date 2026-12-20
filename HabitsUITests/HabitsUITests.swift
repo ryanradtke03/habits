@@ -1262,9 +1262,8 @@ final class HabitsUITests: XCTestCase {
         app.open(URL(string: "habits://gym/session/5A3B1E00-0000-4000-8000-0000000000A1")!)
 
         XCTAssertTrue(app.navigationBars["CHEST and TRI"].waitForExistence(timeout: 5))
-        // LabeledContent merges "Status" and its value into one accessibility element.
-        let status = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'In progress'"))
-        XCTAssertTrue(status.firstMatch.exists)
+        // Only an unfinished workout can be finished.
+        XCTAssertTrue(app.buttons["Finish"].exists)
     }
 
     @MainActor
