@@ -159,6 +159,15 @@ final class GymStore {
         try saveOrRollBack()
     }
 
+    /// Deletes a template with its groups and goals. Workouts started from it stay, and so does the
+    /// exercise library. Cannot be undone.
+    ///
+    /// If saving fails, the template stays and the error is thrown.
+    func delete(_ template: WorkoutTemplate) throws {
+        context.delete(template)
+        try saveOrRollBack()
+    }
+
     private func addGroups(of draft: TemplateDraft, to template: WorkoutTemplate) {
         for (groupOrder, draftGroup) in draft.groups.enumerated() {
             let group = TemplateGroup(title: draftGroup.trimmedTitle, note: draftGroup.trimmedNote, order: groupOrder)

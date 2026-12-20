@@ -11,7 +11,9 @@ struct GymRootView: View {
     @State private var isSearching = false
     @FocusState private var isSearchFocused: Bool
     @State private var sheet: GymSheet?
+    /// The template to offer to start.
     @State private var newTemplate: WorkoutTemplate?
+    @State private var createdCount = 0
     /// True from saving a template until its editor is gone. Only then can the app ask to start it.
     @State private var willOfferStart = false
     @State private var isOfferingStart = false
@@ -71,9 +73,10 @@ struct GymRootView: View {
                     onPick: start(from:)
                 )
             case .createTemplate:
-                TemplateEditorSheet { newTemplate = $0 }
+                TemplateEditorSheet { _ in createdCount += 1 }
             case .createTemplateToStart:
                 TemplateEditorSheet { template in
+                    createdCount += 1
                     newTemplate = template
                     selection = .library
                     willOfferStart = true
@@ -170,7 +173,7 @@ struct GymRootView: View {
         case .history:
             GymHistoryView(search: search, onOpen: open, onStartWorkout: startWorkout)
         case .library:
-            GymLibraryView(search: search, newTemplate: newTemplate) { template in
+            GymLibraryView(search: search, createdCount: createdCount) { template in
                 isSearchFocused = false
                 sheet = .editTemplate(template)
             } onCreateTemplate: {

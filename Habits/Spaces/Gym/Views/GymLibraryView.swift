@@ -4,13 +4,17 @@ import SwiftUI
 struct GymLibraryView: View {
     /// Shows only the templates this finds, if there is a search.
     var search: GymSearch?
-    /// The template just created. The list goes to its top, where that one is.
-    var newTemplate: WorkoutTemplate?
+    /// Goes up when a template is created. The list then goes to its top, where the new one is.
+    var createdCount = 0
     let onEdit: (WorkoutTemplate) -> Void
     /// Runs when "Create template" is tapped, in the list or in the empty state.
     let onCreateTemplate: () -> Void
 
     @Environment(GymStore.self) private var store
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    @State private var swipedRow: WorkoutTemplate?
+    @State private var deleteFailed = false
 
     var body: some View {
         let templates = (try? store.templates()) ?? []
@@ -22,7 +26,7 @@ struct GymLibraryView: View {
                 list(of: templates, canCreate: true)
                     .returnsToTopAfterSearch()
                     // A new list starts at its top.
-                    .id(newTemplate)
+                    .id(createdCount)
             }
         }
         .searchResults(for: search) { search in
@@ -34,6 +38,10 @@ struct GymLibraryView: View {
             }
         }
         .scrollEdgeEffectStyle(.soft, for: .vertical)
+        .alert("Couldn't delete the template", isPresented: $deleteFailed) {
+        } message: {
+            Text("It is still in your Library. Try again.")
+        }
         .accessibilityIdentifier("gym-library")
     }
 
@@ -60,11 +68,27 @@ struct GymLibraryView: View {
                 }
                 GroupedSection {
                     ForEach(templates) { template in
-                        ListRow(template.title, showsChevron: true) { onEdit(template) }
+                        TemplateRow(template: template, swipedRow: $swipedRow) {
+                            onEdit(template)
+                        } onDelete: {
+                            delete(template)
+                        }
                     }
                 }
             }
             .padding(Spacing.lg)
+        }
+        .onScrollPhaseChange { _, phase in
+            guard phase == .interacting, swipedRow != nil else { return }
+            withMotion(.quick, reduceMotion: reduceMotion) { swipedRow = nil }
+        }
+    }
+
+    private func delete(_ template: WorkoutTemplate) {
+        do {
+            try withMotion(.standard, reduceMotion: reduceMotion) { try store.delete(template) }
+        } catch {
+            deleteFailed = true
         }
     }
 }

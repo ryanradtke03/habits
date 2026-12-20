@@ -1053,6 +1053,42 @@ final class HabitsUITests: XCTestCase {
     }
 
     @MainActor
+    func testSwipingATemplateDeletesItAfterConfirming() throws {
+        let app = launchGym(seeded: true)
+        app.buttons["gym-tab-library"].tap()
+        let legs = app.buttons["LEGS"]
+        XCTAssertTrue(legs.waitForExistence(timeout: 5))
+        let confirm = app.buttons["Delete template"]
+        func swipeLeft(to dx: CGFloat) {
+            legs.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)).press(
+                forDuration: 0.05, thenDragTo: legs.coordinate(withNormalizedOffset: CGVector(dx: dx, dy: 0.5)),
+                withVelocity: .slow, thenHoldForDuration: 0.2)
+        }
+
+        // A short swipe shows the button. Tapping away from the question keeps the template.
+        swipeLeft(to: 0.5)
+        let remove = app.buttons["Remove LEGS"]
+        XCTAssertTrue(remove.waitForExistence(timeout: 5))
+        remove.tap()
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Delete LEGS?"].exists)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
+        XCTAssertTrue(confirm.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(legs.exists)
+
+        // A long swipe asks too.
+        swipeLeft(to: 0.05)
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        confirm.tap()
+        XCTAssertTrue(legs.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["SHOULDERS"].exists)
+
+        // Its workouts stay in History.
+        app.buttons["gym-tab-history"].tap()
+        XCTAssertNotNil(tappable(app, labelContaining: "LEGS, "))
+    }
+
+    @MainActor
     func testReorderingExercisesAndGroups() throws {
         let app = launchGym(seeded: true)
         app.buttons["gym-tab-library"].tap()

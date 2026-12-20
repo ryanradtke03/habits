@@ -264,6 +264,30 @@ struct GymStoreTests {
         #expect(next.orderedGroups.map(\.title) == ["CHEST", "BACK"])
     }
 
+    @Test func deletingATemplateKeepsItsWorkouts() throws {
+        let template = try store.createTemplate(from: makeDraft())
+        let past = try store.startSession(from: template)
+        try store.logSet(on: past.orderedGroups[0].orderedExercises[0], reps: 8, weight: 135)
+        try store.finish(past)
+        // One still in progress is kept too.
+        try store.startSession(from: template)
+
+        try store.delete(template)
+
+        #expect(try store.templates().isEmpty)
+        let fresh = ModelContext(context.container)
+        #expect(try fresh.fetchCount(FetchDescriptor<TemplateGroup>()) == 0)
+        #expect(try fresh.fetchCount(FetchDescriptor<TemplateExercise>()) == 0)
+        #expect(try fresh.fetchCount(FetchDescriptor<ExerciseDef>()) == 2)
+        let sessions = try fresh.fetch(FetchDescriptor<Session>())
+        #expect(sessions.map(\.title) == ["PUSH", "PUSH"])
+        #expect(sessions.allSatisfy { $0.template == nil && $0.groups.count == 2 })
+        #expect(try fresh.fetchCount(FetchDescriptor<SetEntry>()) == 1)
+
+        // Its name is free again.
+        try store.createTemplate(from: makeDraft())
+    }
+
     @Test func anEditedTemplateKeepsItsOwnNameButNotAnothers() throws {
         let template = try store.createTemplate(from: makeDraft())
         context.insert(WorkoutTemplate(title: "LEGS"))
