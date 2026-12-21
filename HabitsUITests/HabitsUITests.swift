@@ -1759,6 +1759,30 @@ final class HabitsUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Edit exercise"].exists)
     }
 
+    @MainActor
+    func testPossibleDuplicatesMergeIntoTheNameKept() throws {
+        let app = openExercises()
+        XCTAssertFalse(app.descendants(matching: .any)["possible-duplicates"].exists)
+        addExercise("calf-raise", in: app)
+        let duplicates = app.buttons.matching(labelContaining: "Calf Raise · calf-raise").firstMatch
+        XCTAssertTrue(duplicates.waitForExistence(timeout: 5))
+
+        duplicates.tap()
+        let sheet = app.navigationBars["Merge exercises"]
+        XCTAssertTrue(sheet.waitForExistence(timeout: 5))
+        XCTAssertFalse(sheet.buttons["Merge"].isEnabled)
+        app.buttons.matching(labelContaining: "Calf Raise, Used").firstMatch.tap()
+        sheet.buttons["Merge"].tap()
+        XCTAssertTrue(app.staticTexts["Merge into Calf Raise?"].waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, labelContaining: "Updates 0 templates and 0 sessions").exists)
+        app.sheets.buttons["Merge"].firstMatch.tap()
+
+        XCTAssertTrue(sheet.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(duplicates.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["calf-raise"].exists)
+        XCTAssertTrue(app.buttons["Calf Raise"].exists)
+    }
+
 }
 
 extension XCUIElementQuery {

@@ -101,4 +101,31 @@ struct ExerciseLibraryTests {
         #expect(groups.map { Set($0.map(\.listName)) } == [["Bench Press", "bench-press"]])
     }
 
+    // MARK: 9.3b
+
+    @Test func mergeMovesEveryReferenceAndKeepsTheSets() throws {
+        let setsBefore = Set(try context.fetch(FetchDescriptor<SetEntry>()).map(\.uuid))
+        #expect(ExerciseUsage(of: [pressCopy]).mergeImpactText == "Updates 0 templates and 1 session")
+
+        try store.merge([bench, pressCopy], into: bench)
+
+        let exercises = try context.fetch(FetchDescriptor<ExerciseDef>())
+        #expect(!exercises.contains { $0.movement == "bench-press" })
+        let references =
+            try context.fetch(FetchDescriptor<SessionExercise>()).map(\.exerciseDef)
+            + context.fetch(FetchDescriptor<TemplateExercise>()).map(\.exerciseDef)
+        #expect(references.allSatisfy { reference in reference.map(exercises.contains) == true })
+        #expect(Set(try context.fetch(FetchDescriptor<SetEntry>()).map(\.uuid)) == setsBefore)
+        let heavy = try #require(try context.fetch(FetchDescriptor<SetEntry>()).first { $0.note == "Heavy" })
+        #expect(heavy.exercise?.exerciseDef == bench)
+        #expect(ExerciseUsage(bench).sessions == 2)
+    }
+
+    @Test func mergingIntoTheCopyKeepsItsName() throws {
+        #expect(ExerciseUsage(of: [bench]).mergeImpactText == "Updates 1 template and 2 sessions")
+        try store.merge([bench, pressCopy], into: pressCopy)
+        #expect(TemplateDraft(template).groups[0].exercises[0].definition.movement == "bench-press")
+        #expect(try store.exercise(movement: "Bench Press", variant: nil) == nil)
+    }
+
 }
