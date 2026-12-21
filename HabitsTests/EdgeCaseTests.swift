@@ -118,4 +118,26 @@ struct EdgeCaseTests {
         #expect(sections.map(\.title) == ["This Week"])
     }
 
+    // MARK: 10.3
+
+    @Test func weeksFollowTheWeekStartSetting() throws {
+        // Started late Sunday, finished early Monday: the week it started in.
+        let session = Session(
+            title: "PUSH", createdAt: lateStart, finishedAt: lateStart.addingTimeInterval(4320), status: .finished)
+        let sunday = WeekStart.sunday.calendar(calendar(firstWeekday: 2))
+        let monday = WeekStart.monday.calendar(calendar(firstWeekday: 1))
+        #expect(SessionHistory.sections(for: [session], now: now, calendar: sunday).map(\.title) == ["This Week"])
+        #expect(SessionHistory.sections(for: [session], now: now, calendar: monday).map(\.title) == ["Last Week"])
+    }
+
+    @Test func datesAreShownInThePhonesTimeZone() throws {
+        // Monday 3 AM in UTC is still Sunday evening in California.
+        let instant = lateStart.addingTimeInterval(3 * 3600 + 20 * 60)
+        let session = Session(title: "PUSH", createdAt: instant, status: .finished)
+        let utc = calendar(firstWeekday: 2)
+        let california = calendar(firstWeekday: 2, timeZone: try #require(TimeZone(identifier: "America/Los_Angeles")))
+        #expect(SessionHistory.sections(for: [session], now: now, calendar: utc).map(\.title) == ["This Week"])
+        #expect(SessionHistory.sections(for: [session], now: now, calendar: california).map(\.title) == ["Last Week"])
+    }
+
 }
