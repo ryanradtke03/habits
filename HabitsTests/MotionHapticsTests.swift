@@ -22,4 +22,9 @@ struct MotionHapticsTests {
         #expect(Haptic.finish.feedback == .success)
         #expect(Haptic.warning.feedback == .warning)
     }
+
+    @Test func numbersRollUnlessReduceMotionIsOn() {
+        #expect(Motion.rollingNumber(reduceMotion: false) == .numericText())
+        #expect(Motion.rollingNumber(reduceMotion: true) == .opacity)
+    }
 }

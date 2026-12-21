@@ -29,6 +29,16 @@ enum Motion: CaseIterable, Sendable {
         }
     }
 
+    /// How a new set row appears: it springs in from slightly smaller. A fade under Reduce Motion.
+    static func setRowAppear(reduceMotion: Bool) -> AnyTransition {
+        reduceMotion ? .opacity : .scale(scale: 0.85, anchor: .top).combined(with: .opacity)
+    }
+
+    /// How a number changes in place: its digits roll. A fade under Reduce Motion.
+    static func rollingNumber(reduceMotion: Bool) -> ContentTransition {
+        reduceMotion ? .opacity : .numericText()
+    }
+
     /// The animation to run, honoring Reduce Motion.
     func animation(reduceMotion: Bool) -> Animation {
         reduceMotion ? Self.reducedFade : animation
