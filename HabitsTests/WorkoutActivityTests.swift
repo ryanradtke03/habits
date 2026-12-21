@@ -95,6 +95,18 @@ struct WorkoutActivityTests {
         #expect(client.calls == [.start(snapshot()), .start(snapshot())])
     }
 
+    // MARK: - Progress ring (L2)
+
+    @Test func progressIsSetsDoneOutOfSetsPlanned() {
+        #expect(WorkoutActivityAttributes.ContentState(setsDone: 3, setsPlanned: 12).progress == 0.25)
+        #expect(WorkoutActivityAttributes.ContentState(setsDone: 0, setsPlanned: 12).progress == 0)
+    }
+
+    @Test func progressStopsAtFullAndHandlesNothingPlanned() {
+        #expect(WorkoutActivityAttributes.ContentState(setsDone: 15, setsPlanned: 12).progress == 1)
+        #expect(WorkoutActivityAttributes.ContentState(setsDone: 2, setsPlanned: 0).progress == 0)
+    }
+
     // MARK: - GymStore
 
     private func makeStore() throws -> (GymStore, FakeActivityClient, WorkoutTemplate) {

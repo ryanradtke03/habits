@@ -34,15 +34,43 @@ struct WorkoutLiveActivity: Widget {
                         .font(Font.ds.headline.monospacedDigit())
                 }
             } compactLeading: {
-                Text("\(context.state.setsDone)")
+                Label("\(context.state.setsDone)", systemImage: "dumbbell.fill")
+                    .labelStyle(.titleAndIcon)
+                    .font(Font.ds.headline.monospacedDigit())
                     .foregroundStyle(Color.ds.primary)
+                    .accessibilityLabel("\(context.state.setsDone) sets done")
             } compactTrailing: {
                 WorkoutTimer(startedAt: context.attributes.startedAt)
+                    .font(Font.ds.headline)
+                    .frame(maxWidth: Self.compactTimerWidth, alignment: .trailing)
             } minimal: {
-                Image(systemName: "dumbbell.fill")
-                    .foregroundStyle(Color.ds.primary)
+                SetsProgressRing(state: context.state)
             }
         }
+    }
+
+    /// Wide enough for "1:23:45". Without a limit the timer text takes the whole island.
+    private static let compactTimerWidth: CGFloat = 64
+}
+
+/// Sets done out of sets planned, as a ring that fills clockwise from the top (L2 minimal view).
+struct SetsProgressRing: View {
+    let state: WorkoutActivityAttributes.ContentState
+
+    private static let lineWidth: CGFloat = 3
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .stroke(Color.ds.primaryFill, lineWidth: Self.lineWidth)
+            Circle()
+                .trim(from: 0, to: state.progress)
+                .stroke(Color.ds.primary, style: StrokeStyle(lineWidth: Self.lineWidth, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+        }
+        .padding(Self.lineWidth / 2)
+        .accessibilityElement()
+        .accessibilityLabel("\(state.setsDone) of \(state.setsPlanned) sets done")
     }
 }
 
