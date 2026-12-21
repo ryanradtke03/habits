@@ -11,13 +11,21 @@ struct GymSessionView: View {
 
     /// The workout just finished here, while its summary is open.
     @State private var finished: Session?
+    /// True once the workout was finished on this screen. It then keeps showing the workout as it was
+    /// logged until it closes, so the finished-workout page doesn't flash on the way back to History.
+    @State private var finishedHere = false
 
     var body: some View {
         if let session = try? store.session(id: sessionID) {
             Group {
                 switch session.status {
                 // The summary is shown here: once finished, this screen shows the finished workout.
-                case .inProgress: SessionLogView(session: session) { finished = session }
+                case .inProgress,
+                    .finished where finishedHere:
+                    SessionLogView(session: session) {
+                        finishedHere = true
+                        finished = session
+                    }
                 case .finished: SessionDetailView(session: session)
                 }
             }
