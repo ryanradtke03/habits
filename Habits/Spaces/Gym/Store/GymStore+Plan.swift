@@ -96,6 +96,8 @@ extension GymStore {
                 exercise.goalWeight = goal.isBodyweight ? nil : goal.weight
                 exercise.isBodyweight = goal.isBodyweight
                 exercise.order = order
+                exercise.choiceID = draftExercise.choice?.id
+                exercise.choicePick = draftExercise.choice?.pick ?? 0
             }
         }
 

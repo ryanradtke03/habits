@@ -1,7 +1,7 @@
 import Foundation
 import SwiftData
 
-extension GymSchemaV2 {
+extension GymSchemaV3 {
     /// A movement in the exercise library, such as "Bench Press" with the variant "Incline".
     ///
     /// Templates and sessions point at an `ExerciseDef` so renaming it (9.2) updates everywhere.

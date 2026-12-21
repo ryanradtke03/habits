@@ -20,8 +20,8 @@ struct TemplateEditorSheet: View {
     @State var original: TemplateDraft
     /// The group to put the cursor in as soon as it is on screen.
     @State private var newGroup: TemplateDraft.Group.ID?
-    /// The group the exercise picker is open for.
-    @State private var pickingFor: TemplateDraft.Group?
+    /// What the exercise picker is open for.
+    @State private var pickingFor: PickRequest?
     /// The exercise the goal editor is open for.
     @State private var settingGoalFor: TemplateDraft.Exercise?
     /// The exercise whose Remove button is showing after a swipe.
@@ -40,6 +40,13 @@ struct TemplateEditorSheet: View {
 
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @Environment(\.dismiss) var dismiss
+
+    /// An exercise to add: to the end of a group, or as another option next to an exercise.
+    struct PickRequest: Identifiable {
+        let id = UUID()
+        let group: TemplateDraft.Group.ID
+        var option: TemplateDraft.Exercise.ID?
+    }
 
     enum Field: Hashable {
         case title
@@ -159,8 +166,8 @@ struct TemplateEditorSheet: View {
         }
         // A saved template opens to be read first, so the keyboard stays away.
         .onAppear { if isNew { focus = .title } }
-        .sheet(item: $pickingFor) { group in
-            ExercisePickerSheet { add($0, to: group.id) }
+        .sheet(item: $pickingFor) { request in
+            ExercisePickerSheet { add($0, for: request) }
         }
         .sheet(item: $settingGoalFor) { exercise in
             GoalEditorSheet(exerciseName: exercise.definition.listName, goal: exercise.goal) { goal in
@@ -195,14 +202,23 @@ struct TemplateEditorSheet: View {
     private func pickExercise(for group: TemplateDraft.Group) {
         // Otherwise the keyboard comes back when the picker closes.
         focus = nil
-        pickingFor = group
+        pickingFor = PickRequest(group: group.id)
     }
 
-    private func add(_ exercise: ExerciseDef, to group: TemplateDraft.Group.ID) {
+    private func pickOption(alongside exercise: TemplateDraft.Exercise, in group: TemplateDraft.Group.ID) {
+        focus = nil
+        pickingFor = PickRequest(group: group, option: exercise.id)
+    }
+
+    private func add(_ exercise: ExerciseDef, for request: PickRequest) {
         // A second tap while the picker is closing must not add anything.
         guard pickingFor != nil else { return }
         pickingFor = nil
-        draft.addExercise(exercise, to: group)
+        if let option = request.option {
+            draft.addOption(exercise, alongside: option)
+        } else {
+            draft.addExercise(exercise, to: request.group)
+        }
     }
 
     // MARK: - Groups
@@ -227,12 +243,19 @@ struct TemplateEditorSheet: View {
         }
     }
 
-    private func row(for exercise: TemplateDraft.Exercise) -> some View {
+    private func row(for exercise: TemplateDraft.Exercise, in group: TemplateDraft.Group.ID) -> some View {
         HStack(spacing: 0) {
             ListRow(exercise.definition.listName, subtitle: exercise.goal.text, showsChevron: true) {
                 focus = nil
                 settingGoalFor = exercise
             }
+            .padding(.leading, exercise.choice == nil ? 0 : Spacing.lg)
+            .contextMenu {
+                Button("Add Option", systemImage: "arrow.triangle.branch") {
+                    pickOption(alongside: exercise, in: group)
+                }
+            }
+            .accessibilityAction(named: "Add option") { pickOption(alongside: exercise, in: group) }
             .accessibilityAction(named: "Remove") { remove(exercise) }
             // One exercise in one group can't move.
             if draft.groups.count > 1 || (draft.groups.first?.exercises.count ?? 0) > 1 {
@@ -280,7 +303,18 @@ struct TemplateEditorSheet: View {
                 TextFieldRow("Group \(number) note", prompt: "Add a note", text: group.note, axis: .vertical)
                     .accessibilityIdentifier("group-\(number)-note")
                     .needsFixing(problems.contains(.noteTooLong))
-                ForEach(group.wrappedValue.exercises) { row(for: $0) }
+                let choiceIDs = group.wrappedValue.exercises.map { $0.choice?.id }
+                ForEach(Array(group.wrappedValue.exercises.enumerated()), id: \.element.id) { index, exercise in
+                    let slot = ChoicePlan.slot(at: index, choiceIDs: choiceIDs)
+                    if let slot, slot.isFirst, let choice = exercise.choice {
+                        choiceHeader(choice, count: slot.count)
+                    }
+                    row(for: exercise, in: id)
+                    if let slot, slot.isLast {
+                        ListRow("Add Option", icon: "plus") { pickOption(alongside: exercise, in: id) }
+                            .padding(.leading, Spacing.lg)
+                    }
+                }
                 ListRow("Add Exercise", icon: "plus", action: { pickExercise(for: group.wrappedValue) })
                     .needsFixing(problems.contains(.noExercises))
                     .reorderFrame(.addExercise(id), in: reorder)
@@ -293,6 +327,33 @@ struct TemplateEditorSheet: View {
             newGroup = nil
             focus = .groupTitle(id)
         }
+    }
+}
+
+// MARK: - Choices
+
+extension TemplateEditorSheet {
+    /// "Pick [1] of 3" above a slot's options, with a stepper for N.
+    fileprivate func choiceHeader(_ choice: TemplateDraft.Choice, count: Int) -> some View {
+        HStack(spacing: Spacing.md) {
+            Label("Pick", systemImage: "arrow.triangle.branch")
+                .font(Font.ds.headline)
+                .foregroundStyle(Color.ds.primary)
+            ValueStepper(
+                "How many to pick",
+                value: Binding {
+                    choice.pick
+                } set: {
+                    draft.setPick($0, for: choice.id)
+                },
+                range: 1...max(1, count - 1))
+            Text("of \(count)")
+                .font(Font.ds.headline.monospacedDigit())
+                .foregroundStyle(Color.ds.textSecondary)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, Spacing.xl)
+        .padding(.vertical, Spacing.sm)
     }
 }
 

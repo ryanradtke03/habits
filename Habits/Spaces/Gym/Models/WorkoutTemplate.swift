@@ -1,7 +1,19 @@
 import Foundation
 import SwiftData
 
-extension GymSchemaV2 {
+extension GymSchemaV3.TemplateExercise {
+    /// A template exercise with its place in a "Pick N" slot from the editor.
+    convenience init(
+        exerciseDef: ExerciseDef?, goalSets: Int, goalReps: Int, goalWeight: Double?, isBodyweight: Bool, order: Int,
+        choice: TemplateDraft.Choice?
+    ) {
+        self.init(
+            exerciseDef: exerciseDef, goalSets: goalSets, goalReps: goalReps, goalWeight: goalWeight,
+            isBodyweight: isBodyweight, order: order, choiceID: choice?.id, choicePick: choice?.pick ?? 0)
+    }
+}
+
+extension GymSchemaV3 {
     /// A reusable workout plan, such as "CHEST and TRI".
     ///
     /// Deleting a template deletes its groups and exercises, but sessions started from it
@@ -67,6 +79,11 @@ extension GymSchemaV2 {
         var goalWeight: Double?
         var isBodyweight: Bool
         var order: Int
+        /// Exercises in the same group that share this ID form one "Pick N" slot, e.g. pick 1 of
+        /// Shoulder Pulls, Rear Delt Flys and Face Pulls. Nil for an ordinary exercise.
+        var choiceID: UUID?
+        /// How many of the slot's exercises to do. The same on every one in the slot; 0 outside one.
+        var choicePick: Int = 0
 
         var group: TemplateGroup?
         var exerciseDef: ExerciseDef?
@@ -77,8 +94,12 @@ extension GymSchemaV2 {
             goalReps: Int,
             goalWeight: Double? = nil,
             isBodyweight: Bool = false,
-            order: Int
+            order: Int,
+            choiceID: UUID? = nil,
+            choicePick: Int = 0
         ) {
+            self.choiceID = choiceID
+            self.choicePick = choicePick
             self.exerciseDef = exerciseDef
             self.goalSets = goalSets
             self.goalReps = goalReps

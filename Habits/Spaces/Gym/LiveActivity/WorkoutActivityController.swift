@@ -9,12 +9,11 @@ struct WorkoutActivitySnapshot: Equatable {
 extension WorkoutActivitySnapshot {
     /// The numbers for a workout as it stands now.
     init(session: Session) {
-        let exercises = session.groups.flatMap(\.exercises)
         attributes = WorkoutActivityAttributes(
             sessionID: session.uuid, title: session.title, startedAt: session.createdAt)
         state = .init(
             setsDone: session.setsLogged,
-            setsPlanned: exercises.reduce(0) { $0 + $1.goalSets },
+            setsPlanned: session.setsPlanned,
             next: session.nextPlannedExercise.map(WorkoutActivityAttributes.NextSet.init))
     }
 }

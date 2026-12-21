@@ -16,6 +16,13 @@ struct WorkoutPlan: Equatable {
     struct Group: Equatable {
         let title: String
         let exercises: [Exercise]
+        /// Its "Pick N" slots: how many to pick, and of which library exercises.
+        var choices: [Choice] = []
+    }
+
+    struct Choice: Equatable {
+        let pick: Int
+        let definitions: [PersistentIdentifier]
     }
 
     var groups: [Group]
@@ -30,7 +37,8 @@ struct WorkoutPlan: Equatable {
                 title: group.title,
                 exercises: group.orderedExercises.compactMap {
                     Exercise($0.exerciseDef, $0.goalSets, $0.goalReps, $0.goalWeight, $0.isBodyweight)
-                })
+                },
+                choices: Self.choices(group.orderedExercises.map { ($0.choiceID, $0.choicePick, $0.exerciseDef) }))
         }
     }
 
@@ -40,8 +48,21 @@ struct WorkoutPlan: Equatable {
                 title: group.title,
                 exercises: group.orderedExercises.compactMap {
                     Exercise($0.exerciseDef, $0.goalSets, $0.goalReps, $0.goalWeight, $0.isBodyweight)
-                })
+                },
+                choices: Self.choices(group.orderedExercises.map { ($0.choiceID, $0.choicePick, $0.exerciseDef) }))
         }
+    }
+
+    /// A group's slots in order, from each exercise's slot ID, N and library exercise.
+    private static func choices(_ exercises: [(id: UUID?, pick: Int, definition: ExerciseDef?)]) -> [Choice] {
+        var order: [UUID] = []
+        var members: [UUID: (pick: Int, definitions: [PersistentIdentifier])] = [:]
+        for exercise in exercises {
+            guard let id = exercise.id, let definition = exercise.definition else { continue }
+            if members[id] == nil { order.append(id) }
+            members[id, default: (exercise.pick, [])].definitions.append(definition.persistentModelID)
+        }
+        return order.compactMap { id in members[id].map { Choice(pick: $0.pick, definitions: $0.definitions) } }
     }
 }
 
@@ -69,6 +90,8 @@ enum PlanChange: Equatable {
     case reorderedExercises(group: String)
     case reorderedGroups
     case changedGoal(String, goal: TemplateDraft.Goal)
+    /// Its "Pick N" slots changed.
+    case changedChoices(group: String)
 
     /// "Added Dips to TRI".
     var text: String {
@@ -83,6 +106,7 @@ enum PlanChange: Equatable {
         case .reorderedExercises(let group): "Reordered exercises in \(group)"
         case .reorderedGroups: "Reordered groups"
         case .changedGoal(let name, let goal): "Changed \(name) goal to \(goal.text)"
+        case .changedChoices(let group): "Changed the choices in \(group)"
         }
     }
 }
@@ -149,6 +173,9 @@ extension WorkoutPlan {
             }
         }
         if oldGroup == nil { changes.append(.addedGroup(group.title, exercises: added)) }
+        if let oldGroup, groups[oldGroup].choices != group.choices {
+            inGroup.append(.changedChoices(group: group.title))
+        }
         changes += inGroup
         if stayed != stayed.sorted() { changes.append(.reorderedExercises(group: group.title)) }
         return changes

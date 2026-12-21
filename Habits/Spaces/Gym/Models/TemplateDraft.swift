@@ -33,6 +33,7 @@ struct TemplateDraft: Equatable {
     /// Takes an exercise out of the template. It stays in the exercise library.
     mutating func removeExercise(_ id: Exercise.ID) {
         for group in groups.indices { groups[group].exercises.removeAll { $0.id == id } }
+        normalizeChoices()
     }
 
     mutating func removeGroup(_ id: Group.ID) {
@@ -93,7 +94,8 @@ extension TemplateDraft {
                         goal: Goal(
                             sets: exercise.goalSets, reps: exercise.goalReps,
                             weight: exercise.goalWeight, isBodyweight: exercise.isBodyweight
-                        )
+                        ),
+                        choice: Choice(id: exercise.choiceID, pick: exercise.choicePick)
                     )
                 }
             )
@@ -117,7 +119,8 @@ extension TemplateDraft {
                             weight: exercise.goalWeight, isBodyweight: exercise.isBodyweight
                         ),
                         source: exercise.persistentModelID,
-                        loggedSets: exercise.sets.count
+                        loggedSets: exercise.sets.count,
+                        choice: Choice(id: exercise.choiceID, pick: exercise.choicePick)
                     )
                 },
                 source: group.persistentModelID
@@ -215,6 +218,8 @@ extension TemplateDraft {
         var source: PersistentIdentifier?
         /// How many sets were logged for it, when editing a workout's plan.
         var loggedSets = 0
+        /// The "Pick N" slot it is an option in. Nil for an ordinary exercise.
+        var choice: Choice?
     }
 
     /// What to aim for: sets × reps @ weight, or bodyweight.

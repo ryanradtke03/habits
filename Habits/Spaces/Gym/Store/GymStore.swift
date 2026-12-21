@@ -209,7 +209,8 @@ final class GymStore {
                         goalReps: goal.reps,
                         goalWeight: goal.isBodyweight ? nil : goal.weight,
                         isBodyweight: goal.isBodyweight,
-                        order: order
+                        order: order,
+                        choice: exercise.choice
                     )
                 )
             }
@@ -238,7 +239,9 @@ final class GymStore {
                         goalReps: templateExercise.goalReps,
                         goalWeight: templateExercise.goalWeight,
                         isBodyweight: templateExercise.isBodyweight,
-                        order: templateExercise.order
+                        order: templateExercise.order,
+                        choiceID: templateExercise.choiceID,
+                        choicePick: templateExercise.choicePick
                     )
                 )
             }

@@ -16,6 +16,7 @@ extension TemplateDraft {
         // Taking it out moved the gaps below it up by one.
         let index = from.group == target && from.index < gap.index ? gap.index - 1 : gap.index
         groups[target].exercises.insert(exercise, at: min(index, groups[target].exercises.count))
+        normalizeChoices()
     }
 
     /// Moves a group to the gap with `gap` groups above it.

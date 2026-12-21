@@ -42,11 +42,18 @@ struct SessionLogView: View {
                         save { try store.setNote(note, on: model) }
                     }
                     .padding(.top, group.id == detail.groups.first?.id ? 0 : Spacing.lg)
-                    ForEach(group.exercises) { exercise in
+                    let choiceIDs = group.exercises.map(\.choiceID)
+                    ForEach(Array(group.exercises.enumerated()), id: \.element.id) { index, exercise in
+                        if let slot = ChoicePlan.slot(at: index, choiceIDs: choiceIDs), slot.isFirst {
+                            ChoiceSlotLabel(pick: exercise.choicePick, count: slot.count)
+                        }
+                        let isSpare = ChoicePlan.isSpare(at: index, in: group.exercises)
                         LogExerciseCard(
                             exercise: exercise, prefill: prefill(for: exercise.id), openSet: openSet,
                             actions: actions(for: exercise.id)
                         )
+                        .opacity(isSpare && prefill(for: exercise.id) == nil ? Color.ds.spareOpacity : 1)
+                        .accessibilityHint(isSpare ? "Optional. Enough options in this choice are done." : "")
                         .id(exercise.id)
                     }
                 }

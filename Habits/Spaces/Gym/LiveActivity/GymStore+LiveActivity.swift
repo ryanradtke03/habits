@@ -1,10 +1,15 @@
 import Foundation
 
 extension Session {
-    /// The first exercise, in plan order, with fewer sets logged than its goal. Nil when every
-    /// planned set is done.
+    /// The first exercise that counts, in plan order, with fewer sets logged than its goal. Nil when
+    /// every planned set is done.
     var nextPlannedExercise: SessionExercise? {
-        orderedGroups.lazy.flatMap(\.orderedExercises).first { $0.sets.count < $0.goalSets }
+        orderedGroups.lazy.flatMap { ChoicePlan.counted($0.orderedExercises) }.first { $0.sets.count < $0.goalSets }
+    }
+
+    /// Goal sets across the exercises that count: in a "Pick N" slot only N options do.
+    var setsPlanned: Int {
+        groups.reduce(0) { $0 + ChoicePlan.setsPlanned($1.orderedExercises) }
     }
 }
 

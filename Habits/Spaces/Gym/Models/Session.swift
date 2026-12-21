@@ -7,7 +7,7 @@ enum SessionStatus: String, Codable, CaseIterable {
     case finished
 }
 
-extension GymSchemaV2 {
+extension GymSchemaV3 {
     /// One workout, started from a template or from scratch.
     ///
     /// A session copies its groups, exercises and goals at start, so later template edits
@@ -98,6 +98,11 @@ extension GymSchemaV2 {
         var isBodyweight: Bool
         var note: String
         var order: Int
+        /// Exercises in the same group that share this ID form one "Pick N" slot, e.g. pick 1 of
+        /// Shoulder Pulls, Rear Delt Flys and Face Pulls. Nil for an ordinary exercise.
+        var choiceID: UUID?
+        /// How many of the slot's exercises to do. The same on every one in the slot; 0 outside one.
+        var choicePick: Int = 0
 
         var group: SessionGroup?
         var exerciseDef: ExerciseDef?
@@ -112,8 +117,12 @@ extension GymSchemaV2 {
             goalWeight: Double? = nil,
             isBodyweight: Bool = false,
             note: String = "",
-            order: Int
+            order: Int,
+            choiceID: UUID? = nil,
+            choicePick: Int = 0
         ) {
+            self.choiceID = choiceID
+            self.choicePick = choicePick
             self.exerciseDef = exerciseDef
             self.goalSets = goalSets
             self.goalReps = goalReps
