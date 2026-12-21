@@ -1808,6 +1808,42 @@ final class HabitsUITests: XCTestCase {
         XCTAssertTrue(used.waitForExistence(timeout: 5))
     }
 
+    // MARK: - Edge cases (M10)
+
+    @MainActor
+    func testAWorkoutLeftRunningAsksToFinish() throws {
+        let app = XCUIApplication()
+        app.launchArguments += [
+            "-debug.testStore", "abandoned-\(UUID().uuidString)", "-debug.seedSampleData", "YES",
+            "-debug.disableAnimations", "YES", "-debug.sampleWorkoutMinutesAgo", "600",
+        ]
+        app.launch()
+        let ask = app.alerts["Finish this workout?"]
+        XCTAssertTrue(ask.waitForExistence(timeout: 10))
+        XCTAssertTrue(ask.staticTexts.matching(labelContaining: "no new set for 8 hours").firstMatch.exists)
+        XCTAssertFalse(ask.buttons["Discard"].exists)
+
+        // Keep going: it stays in progress and opening it doesn't ask again.
+        ask.buttons["Keep going"].tap()
+        app.buttons["space-gym"].tap()
+        app.buttons["gym-tab-history"].tap()
+        app.buttons["Resume"].tap()
+        XCTAssertTrue(app.navigationBars["CHEST and TRI"].waitForExistence(timeout: 5))
+        XCTAssertFalse(ask.waitForExistence(timeout: 2))
+
+        // Opening the app again asks again. Finish ends it at its last set.
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(ask.waitForExistence(timeout: 10))
+        ask.buttons["Finish"].tap()
+        XCTAssertTrue(ask.waitForNonExistence(timeout: 5))
+        if !app.buttons["gym-tab-history"].exists { app.buttons["space-gym"].tap() }
+        app.buttons["gym-tab-history"].tap()
+        XCTAssertFalse(app.buttons["Resume"].waitForExistence(timeout: 2))
+        let row = try XCTUnwrap(tappable(app, labelContaining: "CHEST and TRI, "))
+        XCTAssertFalse(row.label.contains("10h"))
+    }
+
 }
 
 extension XCUIElementQuery {

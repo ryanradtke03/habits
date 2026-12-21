@@ -31,6 +31,7 @@ struct RootView: View {
                 }
             #endif
         }
+        .abandonedWorkoutPrompt(path: $path)
         .environment(\.openRoute, OpenRouteAction(path: $path))
         .spaceTheme(.appDefault)
         .preferredColorScheme(.dark)

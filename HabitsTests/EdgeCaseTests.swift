@@ -1,0 +1,83 @@
+import Foundation
+import SwiftData
+import Testing
+
+@testable import Habits
+
+/// History stays accurate when real life is messy (M10).
+@MainActor
+struct EdgeCaseTests {
+    let context: ModelContext
+    let store: GymStore
+    let template: WorkoutTemplate
+    /// Sunday, December 13, 2026, 11:40 PM UTC.
+    let lateStart = Date(timeIntervalSince1970: 1_797_205_200)
+    /// Thursday, December 17, 2026, noon UTC.
+    let now = Date(timeIntervalSince1970: 1_797_508_800)
+
+    init() throws {
+        context = ModelContext(try AppModelContainer.inMemory())
+        store = GymStore(context: context)
+        template = WorkoutTemplate(title: "PUSH")
+        context.insert(template)
+        let group = TemplateGroup(title: "CHEST", note: "Slow", order: 0)
+        template.groups = [group]
+        group.exercises = [
+            TemplateExercise(
+                exerciseDef: ExerciseDef(movement: "Bench Press"), goalSets: 4, goalReps: 8, goalWeight: 185, order: 0),
+            TemplateExercise(
+                exerciseDef: ExerciseDef(movement: "Dips"), goalSets: 3, goalReps: 10, isBodyweight: true, order: 1),
+        ]
+        try store.save()
+    }
+
+    private func calendar(firstWeekday: Int = 1, timeZone: TimeZone = .gmt) -> Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.locale = Locale(identifier: "en_US")
+        calendar.timeZone = timeZone
+        calendar.firstWeekday = firstWeekday
+        return calendar
+    }
+
+    private func bench(_ session: Session) throws -> SessionExercise {
+        try #require(session.orderedGroups.first?.orderedExercises.first)
+    }
+
+    // MARK: 10.1a
+
+    @Test func aWorkoutIsAbandonedAfter8HoursWithNoNewSet() throws {
+        let session = try store.startSession(from: template, at: now)
+        #expect(!session.isAbandoned(now: now.addingTimeInterval(8 * 3600 - 1)))
+        #expect(session.isAbandoned(now: now.addingTimeInterval(8 * 3600)))
+
+        try store.logSet(on: try bench(session), reps: 8, weight: 185, at: now.addingTimeInterval(3600))
+        #expect(!session.isAbandoned(now: now.addingTimeInterval(8 * 3600)))
+        #expect(session.isAbandoned(now: now.addingTimeInterval(9 * 3600)))
+
+        try store.finish(session, at: now.addingTimeInterval(9 * 3600))
+        #expect(!session.isAbandoned(now: now.addingTimeInterval(20 * 3600)))
+    }
+
+    @Test func keepGoingStopsAskingUntilTheAppOpensAgain() throws {
+        let session = try store.startSession(from: template, at: now)
+        let later = now.addingTimeInterval(9 * 3600)
+        #expect(try store.abandonedSession(now: later) == session)
+        store.keepGoing(with: session)
+        #expect(try store.abandonedSession(now: later) == nil)
+        #expect(try GymStore(context: context).abandonedSession(now: later) == session)
+    }
+
+    @Test func discardIsOnlyForAWorkoutWithNoSets() throws {
+        let session = try store.startSession(from: template, at: now)
+        try store.logSet(on: try bench(session), reps: 8, weight: 185, at: now)
+        #expect(throws: GymStoreError.workoutHasSets) { try store.discard(session) }
+        #expect(AbandonedWorkoutPrompt.message(for: session).contains("has had no new set for 8 hours"))
+
+        try store.finish(session)
+        let empty = try store.startSession(from: template, at: now)
+        #expect(AbandonedWorkoutPrompt.message(for: empty).contains("has no sets"))
+        try store.discard(empty)
+        #expect(try store.session(id: empty.uuid) == nil)
+    }
+
+}
