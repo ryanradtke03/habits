@@ -68,6 +68,7 @@ struct GymHistoryView: View {
             if let inProgress {
                 Section {
                     InProgressCard(session: inProgress) { onOpen(inProgress) }
+                        .zoomSource(AppRoute.gymSession(inProgress.uuid))
                         .listRowInsets(EdgeInsets())
                         .listRowBackground(Color.clear)
                 }
@@ -80,6 +81,7 @@ struct GymHistoryView: View {
                         } onDelete: {
                             delete(session)
                         }
+                        .zoomSource(AppRoute.gymSession(session.uuid))
                     }
                 } header: {
                     SectionHeader(section.title)
