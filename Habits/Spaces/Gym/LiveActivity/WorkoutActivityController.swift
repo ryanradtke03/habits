@@ -12,7 +12,10 @@ extension WorkoutActivitySnapshot {
         let exercises = session.groups.flatMap(\.exercises)
         attributes = WorkoutActivityAttributes(
             sessionID: session.uuid, title: session.title, startedAt: session.createdAt)
-        state = .init(setsDone: session.setsLogged, setsPlanned: exercises.reduce(0) { $0 + $1.goalSets })
+        state = .init(
+            setsDone: session.setsLogged,
+            setsPlanned: exercises.reduce(0) { $0 + $1.goalSets },
+            next: session.nextPlannedExercise.map(WorkoutActivityAttributes.NextSet.init))
     }
 }
 

@@ -133,10 +133,15 @@ struct WorkoutActivityTests {
         try store.setNote("Felt good", on: session)
         try store.finish(session)
 
-        let expected = WorkoutActivitySnapshot(
-            attributes: .init(sessionID: session.uuid, title: "PUSH", startedAt: start),
-            state: .init(setsDone: 0, setsPlanned: 7))
-        #expect(client.calls == [.start(expected), .update(.init(setsDone: 1, setsPlanned: 7)), .end])
+        #expect(client.calls.count == 3)
+        guard case .start(let started) = client.calls.first, case .update(let updated) = client.calls[1] else {
+            Issue.record("Expected start then update, got \(client.calls)")
+            return
+        }
+        #expect(started.attributes == .init(sessionID: session.uuid, title: "PUSH", startedAt: start))
+        #expect(started.state.setsDone == 0 && started.state.setsPlanned == 7)
+        #expect(updated.setsDone == 1 && updated.setsPlanned == 7)
+        #expect(client.calls.last == .end)
     }
 
     @Test func endsWhenTheWorkoutIsDiscarded() throws {
@@ -155,5 +160,53 @@ struct WorkoutActivityTests {
         let (store, client, template) = try makeStore()
         try store.finishAbandoned(try store.startSession(from: template))
         #expect(client.calls.last == .end)
+    }
+
+    // MARK: - Next set and Log Set (L3)
+
+    @Test func nextSetIsTheFirstExerciseShortOfItsGoal() throws {
+        let (store, _, template) = try makeStore()
+        let session = try store.startSession(from: template, at: start)
+        let bench = try #require(session.orderedGroups.first?.orderedExercises.first)
+        #expect(WorkoutActivitySnapshot(session: session).state.next?.exerciseID == bench.uuid)
+        #expect(WorkoutActivitySnapshot(session: session).state.next?.detail == "Set 1 of 4 · 8 reps")
+
+        for _ in 1...4 { try store.logNextSet(on: bench, reps: 8, weight: 135) }
+        let next = try #require(WorkoutActivitySnapshot(session: session).state.next)
+        #expect(next.exerciseName == "Fly")
+        #expect(next.detail == "Set 1 of 3 · 12 reps")
+    }
+
+    @Test func nextSetUsesThePrefillAndIsNilWhenAllDone() throws {
+        let (store, _, template) = try makeStore()
+        let session = try store.startSession(from: template, at: start)
+        let exercises = session.orderedGroups.flatMap(\.orderedExercises)
+        try store.logNextSet(on: exercises[0], reps: 6, weight: 185)
+        let next = try #require(WorkoutActivitySnapshot(session: session).state.next)
+        #expect(next.reps == 6 && next.weight == 185)
+        #expect(next.detail == "Set 2 of 4 · 6 reps × 185 lb")
+
+        for exercise in exercises {
+            while exercise.sets.count < exercise.goalSets { try store.logNextSet(on: exercise, reps: 8, weight: 50) }
+        }
+        #expect(WorkoutActivitySnapshot(session: session).state.next == nil)
+    }
+
+    @Test func logSetFromTheActivityLogsOnThatExercise() throws {
+        let (store, client, template) = try makeStore()
+        let session = try store.startSession(from: template, at: start)
+        let fly = try #require(session.orderedGroups.first?.orderedExercises.last)
+        try store.logPlannedSet(session: session.uuid, exercise: fly.uuid, reps: 12, weight: 30)
+        #expect(fly.sets.count == 1 && fly.sets.first?.weight == 30)
+        #expect(client.calls.count == 2)
+
+        try store.finish(session)
+        try store.logPlannedSet(session: session.uuid, exercise: fly.uuid, reps: 12, weight: 30)
+        #expect(fly.sets.count == 1)
+    }
+
+    @Test func sessionLinkMatchesTheAppsDeepLink() {
+        let attributes = WorkoutActivityAttributes(sessionID: UUID(), title: "PUSH", startedAt: start)
+        #expect(attributes.sessionURL == DeepLink.url(forSession: attributes.sessionID))
     }
 }

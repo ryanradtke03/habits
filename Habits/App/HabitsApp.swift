@@ -27,6 +27,7 @@ struct HabitsApp: App {
         modelContainer = container
         let store = GymStore(context: container.mainContext)
         _gymStore = State(initialValue: store)
+        GymStore.forIntents = store
 
         #if DEBUG
             let showsLiveActivity = !DebugFlags.inMemoryStore && DebugFlags.testStoreURL == nil
