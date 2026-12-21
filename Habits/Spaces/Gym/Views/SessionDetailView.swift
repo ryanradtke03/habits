@@ -14,6 +14,7 @@ struct SessionDetailView: View {
     @State private var draft: SessionDetail?
     @State private var confirmingDiscard = false
     @State private var saveFailed = false
+    @State private var templateSheet: TemplateSheet?
     /// The groups and exercises at least half on screen. The summary uses the session's own ID.
     @State private var mostlyVisibleItems: [PersistentIdentifier] = []
     /// Every group and exercise with more than a sliver on screen. At large text sizes an
@@ -62,6 +63,11 @@ struct SessionDetailView: View {
         .navigationTitle(saved.title)
         .navigationBarBackButtonHidden(isEditing)
         .toolbar { toolbar(saved: saved) }
+        .sheet(item: $templateSheet) { sheet in
+            switch sheet {
+            case .edit(let template): TemplateEditorSheet(editing: template)
+            }
+        }
         .alert("Couldn't save your changes", isPresented: $saveFailed) {
         } message: {
             Text("They are still on this screen. Try again.")
@@ -103,6 +109,12 @@ struct SessionDetailView: View {
             ToolbarItem(placement: .primaryAction) {
                 Button("Edit") { setDraft(saved) }
             }
+            ToolbarItem(placement: .secondaryAction) {
+                // A deleted template leaves the workout with no link, so nothing to edit (10.4a).
+                if let template = session.template {
+                    Button("Edit template", systemImage: "square.and.pencil") { templateSheet = .edit(template) }
+                }
+            }
         }
     }
 
@@ -127,6 +139,17 @@ struct SessionDetailView: View {
         draft = newDraft
         if let place, place != session.persistentModelID {
             scrollPosition.scrollTo(id: place, anchor: .top)
+        }
+    }
+}
+
+/// The template sheets a past workout opens.
+private enum TemplateSheet: Identifiable {
+    case edit(WorkoutTemplate)
+
+    var id: String {
+        switch self {
+        case .edit(let template): "edit-\(template.uuid)"
         }
     }
 }

@@ -140,4 +140,21 @@ struct EdgeCaseTests {
         #expect(SessionHistory.sections(for: [session], now: now, calendar: california).map(\.title) == ["Last Week"])
     }
 
+    // MARK: 10.4a
+
+    @Test func deletingTheTemplateLeavesItsWorkoutsAsTheyWere() throws {
+        let session = try store.startSession(from: template, at: now)
+        try store.logSet(on: try bench(session), reps: 8, weight: 185, at: now)
+        try store.finish(session, at: now.addingTimeInterval(3600))
+        let before = SessionDetail(session)
+
+        try store.delete(template)
+
+        #expect(session.template == nil)
+        #expect(SessionDetail(session) == before)
+        #expect(before.title == "PUSH")
+        #expect(before.groups.map(\.title) == ["CHEST"])
+        #expect(before.groups[0].exercises.map(\.name) == ["Bench Press", "Dips"])
+    }
+
 }
