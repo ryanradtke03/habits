@@ -66,6 +66,7 @@ struct ExerciseLibraryView: View {
                     GroupedSection {
                         ListRow("New exercise", icon: "plus") { sheet = .newExercise }
                     }
+                    duplicates(in: exercises)
                 }
                 if exercises.isEmpty {
                     EmptyState(
@@ -85,6 +86,26 @@ struct ExerciseLibraryView: View {
         .onScrollPhaseChange { _, phase in
             guard phase == .interacting, swipedRow != nil else { return }
             withMotion(.quick, reduceMotion: reduceMotion) { swipedRow = nil }
+        }
+    }
+
+    @ViewBuilder
+    private func duplicates(in exercises: [ExerciseDef]) -> some View {
+        let groups = ExerciseLibrary.possibleDuplicates(in: exercises)
+        if !groups.isEmpty {
+            GroupedSection("Possible duplicates", footer: "Names that differ only in case, spaces or punctuation.") {
+                ForEach(groups, id: \.first?.persistentModelID) { group in
+                    ListRow(
+                        group.map(\.listName).joined(separator: " · "),
+                        subtitle: "Merge \(group.count) exercises into one",
+                        icon: "arrow.triangle.merge",
+                        showsChevron: true
+                    ) {
+                        sheet = .merge(group, choices: group)
+                    }
+                }
+            }
+            .accessibilityIdentifier("possible-duplicates")
         }
     }
 

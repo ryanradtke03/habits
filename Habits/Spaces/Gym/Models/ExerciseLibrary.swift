@@ -96,6 +96,15 @@ enum ExerciseLibrary {
             .sorted { $0.movement.localizedStandardCompare($1.movement) == .orderedAscending }
     }
 
+    /// Groups of two or more exercises whose names match once case, spaces and punctuation are
+    /// ignored, in A–Z order.
+    static func possibleDuplicates(in exercises: [ExerciseDef]) -> [[ExerciseDef]] {
+        Dictionary(grouping: exercises, by: ExerciseName.key)
+            .values
+            .filter { $0.count > 1 }
+            .map { $0.sorted { $0.createdAt < $1.createdAt } }
+            .sorted { $0[0].listName.localizedStandardCompare($1[0].listName) == .orderedAscending }
+    }
 }
 
 extension String {

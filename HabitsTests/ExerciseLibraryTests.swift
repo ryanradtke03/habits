@@ -85,4 +85,20 @@ struct ExerciseLibraryTests {
         #expect(bench.displayName == "Bench Press")
     }
 
+    // MARK: 9.3a
+
+    @Test func namesCompareIgnoringCaseSpacesAndPunctuation() {
+        #expect(ExerciseName.normalized("Chest Press") == "chestpress")
+        #expect(ExerciseName.normalized("  chest   press ") == "chestpress")
+        #expect(ExerciseName.normalized("Chest-press!") == "chestpress")
+        #expect(ExerciseName.normalized("Préss") == "press")
+        #expect(ExerciseName.normalized(nil) == "")
+        #expect(ExerciseName.normalized("Pull-up") != ExerciseName.normalized("Push-up"))
+    }
+
+    @Test func possibleDuplicatesGroupMatchingNames() {
+        let groups = ExerciseLibrary.possibleDuplicates(in: [bench, incline, pressCopy, squat, unused])
+        #expect(groups.map { Set($0.map(\.listName)) } == [["Bench Press", "bench-press"]])
+    }
+
 }
