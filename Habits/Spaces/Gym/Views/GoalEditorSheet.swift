@@ -9,6 +9,8 @@ struct GoalEditorSheet: View {
     @State private var goal: TemplateDraft.Goal
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// How far − and + move the weight, from Settings.
+    @AppStorage(AppSettings.weightStepKey) private var weightStep = AppSettings.defaultWeightStep
 
     init(exerciseName: String, goal: TemplateDraft.Goal, onSave: @escaping (TemplateDraft.Goal) -> Void) {
         self.exerciseName = exerciseName
@@ -38,7 +40,8 @@ struct GoalEditorSheet: View {
                             NumberEntryStepper(
                                 "Weight in pounds",
                                 value: $goal.weight,
-                                step: TemplateDraft.Goal.weightStep,
+                                step: weightStep,
+                                typedStep: TemplateDraft.Goal.weightStep,
                                 range: TemplateDraft.Goal.weightRange
                             )
                         }

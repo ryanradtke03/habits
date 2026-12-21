@@ -80,7 +80,7 @@ final class HabitsUITests: XCTestCase {
     private func launchGym(seeded: Bool, extraArguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments += ["-debug.inMemoryStore", "YES", "-debug.seedSampleData", seeded ? "YES" : "NO"]
-        app.launchArguments += ["-debug.disableAnimations", "YES"]
+        app.launchArguments += ["-debug.disableAnimations", "YES", "-debug.resetSettings", "YES"]
         app.launchArguments += extraArguments
         app.launch()
         app.buttons["space-gym"].tap()
@@ -946,7 +946,7 @@ final class HabitsUITests: XCTestCase {
         let weight = app.textFields["Weight in pounds"]
         XCTAssertFalse(app.buttons["Decrease weight in pounds"].isEnabled)
         app.buttons["Increase weight in pounds"].tap()
-        XCTAssertEqual(weight.value as? String, "2.5")
+        XCTAssertEqual(weight.value as? String, "5")
         app.buttons["Increase sets"].tap()
         app.textFields["Reps"].tap()
         app.typeText("8")
@@ -1082,7 +1082,7 @@ final class HabitsUITests: XCTestCase {
         XCTAssertTrue(renamed.waitForExistence(timeout: 5))
         XCTAssertFalse(legs.exists)
         renamed.tap()
-        XCTAssertTrue(app.buttons["Squat, 5 × 5 @ 227.5 lb"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Squat, 5 × 5 @ 230 lb"].waitForExistence(timeout: 5))
         editor.buttons["Cancel"].tap()
         XCTAssertTrue(editor.waitForNonExistence(timeout: 5))
 
@@ -1601,6 +1601,85 @@ final class HabitsUITests: XCTestCase {
 
         XCTAssertTrue(app.navigationBars["Habits"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.navigationBars["Gym"].exists)
+    }
+
+    // MARK: - Settings and backup (M8)
+
+    /// Leaves Gym for Home and opens Settings.
+    @MainActor
+    private func openSettings(_ app: XCUIApplication) {
+        if app.navigationBars["Gym"].exists { app.navigationBars["Gym"].buttons.firstMatch.tap() }
+        app.buttons["settings-button"].tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testSettingsSaveAtOnceAndApplyWithoutARestart() throws {
+        let app = launchGym(seeded: true)
+        openSettings(app)
+        XCTAssertTrue(app.staticTexts["Version"].exists)
+        XCTAssertTrue(app.staticTexts["Install expires"].exists)
+        XCTAssertTrue(app.buttons["Source on GitHub"].exists)
+        app.buttons["settings-weight-step"].tap()
+        app.buttons["10 lb"].tap()
+        let haptics = app.switches["settings-haptics"]
+        XCTAssertEqual(haptics.value as? String, "1")
+        haptics.switches.firstMatch.tap()
+        XCTAssertEqual(haptics.value as? String, "0")
+        app.navigationBars["Settings"].buttons["Done"].tap()
+
+        // The new step applies to the workout without a restart.
+        app.buttons["space-gym"].tap()
+        app.buttons["Resume"].tap()
+        app.buttons["Add set to Bench Press"].tap()
+        let weight = app.textFields["Next set weight in pounds"]
+        XCTAssertTrue(weight.waitForExistence(timeout: 5))
+        XCTAssertEqual(weight.value as? String, "185")
+        app.buttons["Increase next set weight in pounds"].tap()
+        XCTAssertEqual(weight.value as? String, "195")
+
+        // Still set after a force-quit.
+        app.terminate()
+        app.launchArguments.removeAll { $0 == "-debug.resetSettings" }
+        app.launch()
+        app.buttons["settings-button"].tap()
+        XCTAssertTrue(app.buttons["settings-weight-step"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["settings-weight-step"].label.contains("10 lb"))
+        XCTAssertEqual(app.switches["settings-haptics"].value as? String, "0")
+    }
+
+    @MainActor
+    func testExportOpensTheShareSheetAndImportPreviewsThenMergesOrReplaces() throws {
+        let app = launchGym(seeded: true, extraArguments: ["-debug.importFromDocuments", "YES"])
+        openSettings(app)
+        XCTAssertTrue(app.descendants(matching: .any)["settings-backup-reminder"].exists)
+        XCTAssertTrue(element(app, labelContaining: "Last backup, Never").exists)
+
+        app.buttons["Export backup"].tap()
+        let share = app.otherElements["ActivityListView"]
+        XCTAssertTrue(share.waitForExistence(timeout: 10))
+        // Cancelled, so it isn't a backup yet.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15)).tap()
+        XCTAssertTrue(share.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(element(app, labelContaining: "Last backup, Never").exists)
+
+        // Merging the file just written finds nothing new.
+        app.buttons["Import backup"].tap()
+        XCTAssertTrue(app.navigationBars["Import backup"].waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, labelContaining: "Workouts, 31").exists)
+        app.buttons["Merge"].tap()
+        let done = app.alerts["Import finished"]
+        XCTAssertTrue(done.waitForExistence(timeout: 5))
+        XCTAssertTrue(done.staticTexts.matching(labelContaining: "Nothing new to add. Skipped").firstMatch.exists)
+        done.buttons.firstMatch.tap()
+
+        // Replace asks first.
+        app.buttons["Import backup"].tap()
+        XCTAssertTrue(app.navigationBars["Import backup"].waitForExistence(timeout: 5))
+        app.buttons["Replace all"].tap()
+        app.sheets.buttons["Replace all"].firstMatch.tap()
+        XCTAssertTrue(done.waitForExistence(timeout: 5))
+        XCTAssertTrue(done.staticTexts.matching(labelContaining: "Restored").firstMatch.exists)
     }
 }
 

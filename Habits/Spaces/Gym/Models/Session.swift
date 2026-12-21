@@ -7,7 +7,7 @@ enum SessionStatus: String, Codable, CaseIterable {
     case finished
 }
 
-extension GymSchemaV1 {
+extension GymSchemaV2 {
     /// One workout, started from a template or from scratch.
     ///
     /// A session copies its groups, exercises and goals at start, so later template edits
@@ -65,6 +65,8 @@ extension GymSchemaV1 {
     /// A block of exercises inside a session, copied from a `TemplateGroup` or added mid-session.
     @Model
     final class SessionGroup {
+        /// Stable ID that backups use to tell records apart (8.2).
+        var uuid: UUID = UUID()
         var title: String
         var note: String
         var order: Int
@@ -88,6 +90,8 @@ extension GymSchemaV1 {
     /// One exercise in a session: the goal copied from the template, plus the sets actually logged.
     @Model
     final class SessionExercise {
+        /// Stable ID that backups use to tell records apart (8.2).
+        var uuid: UUID = UUID()
         var goalSets: Int
         var goalReps: Int
         var goalWeight: Double?
@@ -128,6 +132,8 @@ extension GymSchemaV1 {
     /// One logged set. Named `SetEntry` to avoid clashing with Swift's `Set`.
     @Model
     final class SetEntry {
+        /// Stable ID that backups use to tell records apart (8.2).
+        var uuid: UUID = UUID()
         var reps: Int
         var weight: Double?
         var isBodyweight: Bool

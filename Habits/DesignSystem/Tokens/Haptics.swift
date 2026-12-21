@@ -9,6 +9,9 @@ enum Haptic: CaseIterable, Sendable {
     /// Warning. Destructive confirmations.
     case warning
 
+    /// The `UserDefaults` key of the Haptics setting. Off means no preset plays.
+    static let settingKey = "settings.haptics"
+
     var feedback: SensoryFeedback {
         switch self {
         case .setLogged: .impact(weight: .light)
@@ -19,13 +22,28 @@ enum Haptic: CaseIterable, Sendable {
 }
 
 extension View {
-    /// Plays a haptic preset whenever `trigger` changes.
+    /// Plays a haptic preset whenever `trigger` changes, unless haptics are off in Settings.
     func dsHaptic(_ haptic: Haptic, trigger: some Equatable) -> some View {
-        sensoryFeedback(haptic.feedback, trigger: trigger)
+        modifier(HapticModifier(haptic: haptic, trigger: trigger) { _, _ in true })
     }
 
-    /// Plays a haptic preset each time `condition` becomes true, e.g. when a dialog opens.
+    /// Plays a haptic preset each time `condition` becomes true, e.g. when a dialog opens, unless
+    /// haptics are off in Settings.
     func dsHaptic(_ haptic: Haptic, when condition: Bool) -> some View {
-        sensoryFeedback(haptic.feedback, trigger: condition) { _, isTrue in isTrue }
+        modifier(HapticModifier(haptic: haptic, trigger: condition) { _, isTrue in isTrue })
+    }
+}
+
+private struct HapticModifier<Trigger: Equatable>: ViewModifier {
+    let haptic: Haptic
+    let trigger: Trigger
+    let shouldPlay: (Trigger, Trigger) -> Bool
+
+    @AppStorage(Haptic.settingKey) private var isOn = true
+
+    func body(content: Content) -> some View {
+        content.sensoryFeedback(haptic.feedback, trigger: trigger) { old, new in
+            isOn && shouldPlay(old, new)
+        }
     }
 }

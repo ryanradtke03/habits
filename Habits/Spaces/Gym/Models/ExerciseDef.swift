@@ -1,12 +1,14 @@
 import Foundation
 import SwiftData
 
-extension GymSchemaV1 {
+extension GymSchemaV2 {
     /// A movement in the exercise library, such as "Bench Press" with the variant "Incline".
     ///
     /// Templates and sessions point at an `ExerciseDef` so renaming it (9.2) updates everywhere.
     @Model
     final class ExerciseDef {
+        /// Stable ID that backups use to tell records apart (8.2).
+        var uuid: UUID = UUID()
         var movement: String
         var variant: String?
         var createdAt: Date
