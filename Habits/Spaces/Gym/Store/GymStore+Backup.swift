@@ -42,7 +42,8 @@ extension GymStore {
                         GymBackup.TemplateExercise(
                             id: exercise.uuid, exerciseID: exercise.exerciseDef?.uuid, goalSets: exercise.goalSets,
                             goalReps: exercise.goalReps, goalWeight: exercise.goalWeight,
-                            isBodyweight: exercise.isBodyweight, order: exercise.order)
+                            isBodyweight: exercise.isBodyweight, order: exercise.order,
+                            choiceID: exercise.choiceID, choicePick: exercise.choiceID.map { _ in exercise.choicePick })
                     })
             })
     }
@@ -63,7 +64,8 @@ extension GymStore {
                                 GymBackup.SetEntry(
                                     id: set.uuid, reps: set.reps, weight: set.weight, isBodyweight: set.isBodyweight,
                                     loggedAt: set.loggedAt, note: set.note)
-                            })
+                            },
+                            choiceID: exercise.choiceID, choicePick: exercise.choiceID.map { _ in exercise.choicePick })
                     })
             })
     }

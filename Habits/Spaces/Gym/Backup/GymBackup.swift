@@ -65,6 +65,9 @@ struct GymBackup: Codable, Equatable {
         var goalWeight: Double?
         var isBodyweight: Bool
         var order: Int
+        /// Its "Pick N" slot. Missing in backups made before slots existed.
+        var choiceID: UUID?
+        var choicePick: Int?
     }
 
     struct Session: Codable, Equatable {
@@ -96,6 +99,9 @@ struct GymBackup: Codable, Equatable {
         var note: String
         var order: Int
         var sets: [SetEntry]
+        /// Its "Pick N" slot. Missing in backups made before slots existed.
+        var choiceID: UUID?
+        var choicePick: Int?
     }
 
     struct SetEntry: Codable, Equatable {

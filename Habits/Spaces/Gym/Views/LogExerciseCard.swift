@@ -29,6 +29,7 @@ struct LogExerciseCard: View {
     let actions: LogExerciseActions
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The set whose Delete button is showing after a swipe.
     @State private var swipedSet: PersistentIdentifier?
     @State private var isEditingNote = false
@@ -55,6 +56,7 @@ struct LogExerciseCard: View {
                                 actions.deleteSet(set.id)
                             }
                             .accessibilityAction(named: "Delete") { actions.deleteSet(set.id) }
+                            .transition(Motion.setRowAppear(reduceMotion: reduceMotion))
                     }
                 }
                 // One set at a time is changed, so there is only one set of steppers.
@@ -112,6 +114,7 @@ struct LogExerciseCard: View {
             if !isExpanded {
                 Text(totals.progressText)
                     .font(Font.ds.subheadline.monospacedDigit())
+                    .contentTransition(Motion.rollingNumber(reduceMotion: reduceMotion))
                     .foregroundStyle(
                         totals.isGoalMet ? AnyShapeStyle(Color.ds.primary) : AnyShapeStyle(Color.ds.textSecondary))
             }

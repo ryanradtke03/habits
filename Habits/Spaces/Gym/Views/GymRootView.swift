@@ -72,6 +72,7 @@ struct GymRootView: View {
                     onCreateTemplate: { self.sheet = .createTemplateToStart },
                     onPick: start(from:)
                 )
+                .zoomTransition(from: GymSheet.newWorkout)
             case .createTemplate:
                 TemplateEditorSheet { _ in createdCount += 1 }
             case .createTemplateToStart:
@@ -105,6 +106,7 @@ struct GymRootView: View {
 
     private var newWorkoutButton: some View {
         TintedButton(systemImage: "plus", accessibilityLabel: "New workout", action: startWorkout)
+            .zoomSource(GymSheet.newWorkout)
             .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             .accessibilityShowsLargeContentViewer {
                 Label("New workout", systemImage: "plus")

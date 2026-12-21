@@ -3,7 +3,7 @@ import SwiftData
 
 /// Version 1 of the Gym data model, frozen as it shipped so stores made by it can migrate.
 ///
-/// Never edit these classes. The app uses `GymSchemaV2`; `GymMigrationPlan` moves a V1 store to it.
+/// Never edit these classes. `GymMigrationPlan` moves a V1 store to the current version.
 enum GymSchemaV1: VersionedSchema {
     static let versionIdentifier = Schema.Version(1, 0, 0)
 

@@ -160,7 +160,7 @@ extension GymStore {
                 let exercise = TemplateExercise(
                     exerciseDef: try Self.exercise(item.exerciseID, in: exercises), goalSets: item.goalSets,
                     goalReps: item.goalReps, goalWeight: item.goalWeight, isBodyweight: item.isBodyweight,
-                    order: item.order)
+                    order: item.order, choiceID: item.choiceID, choicePick: item.choicePick ?? 0)
                 exercise.uuid = item.id
                 group.exercises.append(exercise)
             }
@@ -183,7 +183,7 @@ extension GymStore {
                 let exercise = SessionExercise(
                     exerciseDef: try Self.exercise(item.exerciseID, in: exercises), goalSets: item.goalSets,
                     goalReps: item.goalReps, goalWeight: item.goalWeight, isBodyweight: item.isBodyweight,
-                    note: item.note, order: item.order)
+                    note: item.note, order: item.order, choiceID: item.choiceID, choicePick: item.choicePick ?? 0)
                 exercise.uuid = item.id
                 group.exercises.append(exercise)
                 for setRecord in item.sets {

@@ -34,9 +34,9 @@ struct WorkoutSummary: Equatable {
 }
 
 extension SessionDetail {
-    /// Goal sets not logged yet, across every exercise. Extra sets on one exercise don't make up
-    /// for another.
+    /// Goal sets not logged yet, across every exercise that counts: in a "Pick N" slot only N
+    /// options do. Extra sets on one exercise don't make up for another.
     var setsRemaining: Int {
-        groups.flatMap(\.exercises).reduce(0) { $0 + max($1.goalSets - $1.sets.count, 0) }
+        groups.reduce(0) { $0 + ChoicePlan.setsRemaining($1.exercises) }
     }
 }

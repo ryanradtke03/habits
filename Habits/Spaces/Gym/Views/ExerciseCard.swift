@@ -151,6 +151,7 @@ struct ExerciseTotalsRow: View {
     let totals: ExerciseTotals
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let layout =
@@ -174,6 +175,7 @@ struct ExerciseTotalsRow: View {
             Text(value)
                 .font(Font.ds.headline.monospacedDigit())
                 .foregroundStyle(Color.ds.text)
+                .contentTransition(Motion.rollingNumber(reduceMotion: reduceMotion))
             Text(label)
                 .font(Font.ds.caption)
                 .foregroundStyle(Color.ds.textSecondary)

@@ -5,6 +5,7 @@ import SwiftUI
 struct RootView: View {
     var registry = SpaceRegistry.standard
     @State private var path: [AppRoute] = []
+    @Namespace private var zoomNamespace
 
     #if DEBUG
         @State private var showingDebugMenu = false
@@ -17,6 +18,7 @@ struct RootView: View {
             }
             .navigationDestination(for: AppRoute.self) { route in
                 registry.destination(for: route)
+                    .zoomTransition(from: route)
             }
             #if DEBUG
                 .toolbar {
@@ -31,6 +33,7 @@ struct RootView: View {
                 }
             #endif
         }
+        .environment(\.zoomNamespace, zoomNamespace)
         .abandonedWorkoutPrompt(path: $path)
         .environment(\.openRoute, OpenRouteAction(path: $path))
         .spaceTheme(.appDefault)

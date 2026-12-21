@@ -24,6 +24,12 @@ struct SpaceTheme: Equatable, Sendable {
     static let daily = SpaceTheme(primary: Color(hex: 0x8A939C), accent: Color(hex: 0x5E666E))
 }
 
+extension EnvironmentValues {
+    /// The active space's colors. The app default outside any space; each pushed space
+    /// route injects its own, so leaving a space restores the default automatically.
+    @Entry var spaceTheme: SpaceTheme = .appDefault
+}
+
 extension Color {
     /// A color from a 24-bit RGB hex value, e.g. `0x00E5FF`. Only for theme and palette files.
     fileprivate init(hex: UInt32) {

@@ -33,6 +33,8 @@ struct DesignColors: Sendable {
 
     /// 0.4. Opacity applied to a disabled control.
     let disabledOpacity: Double = 0.4
+    /// 0.6. Opacity of something optional that still works, like a spare option in a "Pick N" slot.
+    let spareOpacity: Double = 0.6
 
     // MARK: Space colors
 

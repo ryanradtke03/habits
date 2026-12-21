@@ -12,6 +12,7 @@ struct SessionLogView: View {
 
     @Environment(GymStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.zoomNamespace) private var zoomNamespace
 
     /// The one exercise that is open.
     @State private var expanded: PersistentIdentifier?
@@ -41,11 +42,18 @@ struct SessionLogView: View {
                         save { try store.setNote(note, on: model) }
                     }
                     .padding(.top, group.id == detail.groups.first?.id ? 0 : Spacing.lg)
-                    ForEach(group.exercises) { exercise in
+                    let choiceIDs = group.exercises.map(\.choiceID)
+                    ForEach(Array(group.exercises.enumerated()), id: \.element.id) { index, exercise in
+                        if let slot = ChoicePlan.slot(at: index, choiceIDs: choiceIDs), slot.isFirst {
+                            ChoiceSlotLabel(pick: exercise.choicePick, count: slot.count)
+                        }
+                        let isSpare = ChoicePlan.isSpare(at: index, in: group.exercises)
                         LogExerciseCard(
                             exercise: exercise, prefill: prefill(for: exercise.id), openSet: openSet,
                             actions: actions(for: exercise.id)
                         )
+                        .opacity(isSpare && prefill(for: exercise.id) == nil ? Color.ds.spareOpacity : 1)
+                        .accessibilityHint(isSpare ? "Optional. Enough options in this choice are done." : "")
                         .id(exercise.id)
                     }
                 }
@@ -97,7 +105,14 @@ struct SessionLogView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             ToolbarItem(placement: .principal) { ElapsedTime(since: detail.startedAt) }
-            ToolbarItem(placement: .primaryAction) { finishButton }
+            // The summary sheet grows out of the whole glass button (L8). Marking the toolbar item,
+            // not the button inside it, keeps the morph smooth.
+            if let zoomNamespace {
+                ToolbarItem(placement: .primaryAction) { finishButton }
+                    .matchedTransitionSource(id: WorkoutSummarySheet.zoomID(for: session), in: zoomNamespace)
+            } else {
+                ToolbarItem(placement: .primaryAction) { finishButton }
+            }
         }
         .dsHaptic(.setLogged, trigger: loggedCount)
         .alert("Couldn't save that", isPresented: $saveFailed) {

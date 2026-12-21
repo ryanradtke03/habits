@@ -1,14 +1,14 @@
 import Foundation
 import SwiftData
 
-/// Version 2 of the Gym data model: every record has a `uuid`, so a backup can tell which records
-/// it already holds (8.2). The `@Model` classes live in extensions of this enum.
+/// Version 3 of the Gym data model: exercises can share a "Pick N" choice slot (`choiceID`,
+/// `choicePick`). The `@Model` classes live in extensions of this enum.
 ///
-/// To change a model later: freeze this enum as it is (as `GymSchemaV1` is), copy it to
-/// `GymSchemaV3`, edit the copy, repoint the typealiases below, and add a stage to
+/// To change a model later: freeze this enum as it is (as `GymSchemaV2` is), copy it to
+/// `GymSchemaV4`, edit the copy, repoint the typealiases below, and add a stage to
 /// `GymMigrationPlan`.
-enum GymSchemaV2: VersionedSchema {
-    static let versionIdentifier = Schema.Version(2, 0, 0)
+enum GymSchemaV3: VersionedSchema {
+    static let versionIdentifier = Schema.Version(3, 0, 0)
 
     static var models: [any PersistentModel.Type] {
         [
@@ -27,11 +27,11 @@ enum GymSchemaV2: VersionedSchema {
 /// Migrations between schema versions.
 enum GymMigrationPlan: SchemaMigrationPlan {
     static var schemas: [any VersionedSchema.Type] {
-        [GymSchemaV1.self, GymSchemaV2.self]
+        [GymSchemaV1.self, GymSchemaV2.self, GymSchemaV3.self]
     }
 
     static var stages: [MigrationStage] {
-        [v1ToV2]
+        [v1ToV2, v2ToV3]
     }
 
     /// Adds `uuid` to every record that had none. The new column starts with one shared default
@@ -51,6 +51,9 @@ enum GymMigrationPlan: SchemaMigrationPlan {
             try context.save()
         }
     )
+
+    /// Adds the choice slot fields. Every existing exercise starts outside any slot.
+    static let v2ToV3 = MigrationStage.lightweight(fromVersion: GymSchemaV2.self, toVersion: GymSchemaV3.self)
 
     private static func giveEachOwnUUID<Model: PersistentModel & HasUUID>(
         _: Model.Type, in context: ModelContext
@@ -76,11 +79,11 @@ extension SessionExercise: HasUUID {}
 extension SetEntry: HasUUID {}
 
 // The rest of the app always uses these names, so a schema bump only changes this block.
-typealias ExerciseDef = GymSchemaV2.ExerciseDef
-typealias WorkoutTemplate = GymSchemaV2.WorkoutTemplate
-typealias TemplateGroup = GymSchemaV2.TemplateGroup
-typealias TemplateExercise = GymSchemaV2.TemplateExercise
-typealias Session = GymSchemaV2.Session
-typealias SessionGroup = GymSchemaV2.SessionGroup
-typealias SessionExercise = GymSchemaV2.SessionExercise
-typealias SetEntry = GymSchemaV2.SetEntry
+typealias ExerciseDef = GymSchemaV3.ExerciseDef
+typealias WorkoutTemplate = GymSchemaV3.WorkoutTemplate
+typealias TemplateGroup = GymSchemaV3.TemplateGroup
+typealias TemplateExercise = GymSchemaV3.TemplateExercise
+typealias Session = GymSchemaV3.Session
+typealias SessionGroup = GymSchemaV3.SessionGroup
+typealias SessionExercise = GymSchemaV3.SessionExercise
+typealias SetEntry = GymSchemaV3.SetEntry

@@ -22,6 +22,9 @@ struct SessionDetail: Equatable {
         let isBodyweight: Bool
         var note: String
         var sets: [LoggedSet]
+        /// Its "Pick N" slot, if it is an option in one.
+        var choiceID: UUID?
+        var choicePick = 0
     }
 
     struct LoggedSet: Equatable, Identifiable {
@@ -80,6 +83,8 @@ extension SessionDetail.Exercise {
         goalWeight = exercise.goalWeight
         isBodyweight = exercise.isBodyweight
         note = exercise.note
+        choiceID = exercise.choiceID
+        choicePick = exercise.choicePick
         sets = exercise.orderedSets.map { set in
             SessionDetail.LoggedSet(
                 id: set.persistentModelID,
