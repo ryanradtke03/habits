@@ -46,7 +46,7 @@ Don't delete the app to "fix" an expired install. Running from Xcode again is en
 scripts/install-reinstall-job.sh
 ```
 
-runs it every day at 10:00 (or on the next wake) through launchd; `--remove` takes the job down. The Mac must be awake and logged in, and the phone reachable on the same Wi-Fi. Not needed with the paid developer program.
+runs a copy of it every day at 10:00 (or on the next wake) through launchd, building from the main checkout; run it again after changing the script, and `--remove` takes the job down. Xcode must be signed in to the Apple ID under Settings → Accounts, or new profiles can't be made. The Mac must be awake and logged in, and the phone reachable on the same Wi-Fi. Not needed with the paid developer program.
 
 ### Debug tools
 
