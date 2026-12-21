@@ -38,6 +38,16 @@ To reinstall, which keeps your data:
 
 Don't delete the app to "fix" an expired install. Running from Xcode again is enough, and deleting it erases all data that hasn't been exported.
 
+#### Automatic reinstall (L9)
+
+`scripts/reinstall-phone.sh` rebuilds `origin/main` in its own copy (`~/Library/Caches/habits-reinstall`) and installs it over the app on the phone, keeping its data. It only does this when the free profiles expire within 2 days, so it is safe to run daily; `--force` rebuilds anyway. It logs to `~/Library/Logs/habits-reinstall.log` and shows a notification on success or failure.
+
+```bash
+scripts/install-reinstall-job.sh
+```
+
+runs it every day at 10:00 (or on the next wake) through launchd; `--remove` takes the job down. The Mac must be awake and logged in, and the phone reachable on the same Wi-Fi. Not needed with the paid developer program.
+
 ### Debug tools
 
 Debug builds have a ladybug button that opens the Debug menu:
