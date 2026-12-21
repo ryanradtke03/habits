@@ -29,6 +29,17 @@ struct HabitsApp: App {
         _gymStore = State(initialValue: store)
 
         #if DEBUG
+            let showsLiveActivity = !DebugFlags.inMemoryStore && DebugFlags.testStoreURL == nil
+        #else
+            let showsLiveActivity = true
+        #endif
+        if showsLiveActivity {
+            // Also ends an activity left from a workout that finished while the app was closed.
+            store.liveActivity = WorkoutActivityController(client: ActivityKitWorkoutClient())
+            store.syncLiveActivity()
+        }
+
+        #if DEBUG
             if DebugFlags.disableAnimations { UIView.setAnimationsEnabled(false) }
             if DebugFlags.resetSettings {
                 for key in [

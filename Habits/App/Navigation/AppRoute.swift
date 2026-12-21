@@ -19,10 +19,6 @@ enum AppRoute: Hashable {
 }
 
 extension EnvironmentValues {
-    /// The active space's colors. The app default outside any space; each pushed space
-    /// route injects its own, so leaving a space restores the default automatically.
-    @Entry var spaceTheme: SpaceTheme = .appDefault
-
     /// Pushes a route onto the root navigation stack. Set by `RootView`; does nothing in previews.
     @Entry var openRoute = OpenRouteAction()
 }

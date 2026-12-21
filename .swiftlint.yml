@@ -1,5 +1,7 @@
 included:
   - Habits
+  - HabitsWidgets
+  - Shared
 excluded:
   - DerivedData
   - .build

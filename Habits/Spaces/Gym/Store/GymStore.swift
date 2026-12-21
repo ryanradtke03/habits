@@ -38,10 +38,20 @@ final class GymStore {
     /// Abandoned workouts the user chose to keep going with since the app opened (10.1).
     @ObservationIgnored var keptGoing: Set<UUID> = []
 
+    /// Keeps the Live Activity in step with the workout in progress. Nil in tests and previews.
+    @ObservationIgnored var liveActivity: WorkoutActivityController?
+
     /// Saves and refreshes every view that ran a query. Use this instead of `context.save()`.
     func save() throws {
         try context.save()
         revision += 1
+        syncLiveActivity()
+    }
+
+    /// Shows, updates or ends the Live Activity to match the workout in progress.
+    func syncLiveActivity() {
+        guard let liveActivity else { return }
+        liveActivity.sync(to: (try? inProgressSession()).map(WorkoutActivitySnapshot.init))
     }
 
     /// Runs a fetch that the calling view tracks.
