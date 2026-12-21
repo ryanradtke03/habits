@@ -61,7 +61,7 @@ if [[ "${1:-}" != "--force" && "$left" -gt $((RENEW_DAYS * 86400)) ]]; then
     exit 0
 fi
 
-xcrun devicectl list devices 2>/dev/null | grep "$DEVICE_ID" | grep -q " available" \
+xcrun devicectl list devices 2>/dev/null | grep "$DEVICE_ID" | grep -qE " (available|connected)" \
     || fail "iPhone not reachable (unlock it and keep it on the Mac's Wi-Fi)"
 
 # A clean copy of origin/main, so work in progress in the repo is never built or touched.
