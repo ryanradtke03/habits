@@ -57,6 +57,14 @@ struct TemplateEditorSheet: View {
         _original = State(initialValue: draft)
     }
 
+    /// Makes a new template from a past workout's groups, exercises and goals (10.4b).
+    init(templateFrom session: Session, existingTitles: [String]) {
+        self.target = .newTemplate
+        self.onSave = { _ in }
+        _draft = State(initialValue: TemplateDraft(templateFrom: session, existingTitles: existingTitles))
+        _original = State(initialValue: TemplateDraft())
+    }
+
     /// Rearranges the groups, exercises and goals of a workout being logged. Notes and logged sets
     /// stay; removing an exercise with logged sets asks first.
     init(editingPlanOf session: Session) {
@@ -73,14 +81,6 @@ struct TemplateEditorSheet: View {
 
     var isPlan: Bool {
         if case .plan = target { true } else { false }
-    }
-
-    private var sheetTitle: String {
-        switch target {
-        case .newTemplate: "Create template"
-        case .template: "Edit template"
-        case .plan: "Edit plan"
-        }
     }
 
     var body: some View {

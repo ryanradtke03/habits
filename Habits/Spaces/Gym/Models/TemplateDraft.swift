@@ -125,6 +125,30 @@ extension TemplateDraft {
         }
     }
 
+    /// A new template's copy of a past workout's groups, exercises and goals (10.4b), titled like
+    /// the workout, with a number after it if that title is taken. Notes and sets stay behind.
+    init(templateFrom session: Session, existingTitles: [String]) {
+        self.init(session)
+        title = Self.unusedTitle(session.title, existingTitles: existingTitles)
+        for index in groups.indices {
+            groups[index].source = nil
+            for item in groups[index].exercises.indices {
+                groups[index].exercises[item].source = nil
+                groups[index].exercises[item].loggedSets = 0
+            }
+        }
+    }
+
+    /// "PUSH", or "PUSH 2" when that is taken, ignoring case.
+    static func unusedTitle(_ title: String, existingTitles: [String]) -> String {
+        let taken = Set(existingTitles.map { $0.trimmed.lowercased() })
+        let base = String(title.trimmed.prefix(maxTitleLength - 3))
+        guard taken.contains(title.trimmed.lowercased()) else { return title.trimmed }
+        var number = 2
+        while taken.contains("\(base) \(number)".lowercased()) { number += 1 }
+        return "\(base) \(number)"
+    }
+
     /// The exercises with logged sets that are no longer in `self`, compared with `original`.
     func removedExercisesWithSets(since original: TemplateDraft) -> [Exercise] {
         let kept = Set(groups.flatMap(\.exercises).compactMap(\.source))

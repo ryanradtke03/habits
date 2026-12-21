@@ -206,7 +206,7 @@ final class HabitsUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["BACK and BI"].waitForExistence(timeout: 5))
 
         for text in [
-            "Date, ", "Started, ", "Duration, ", "Pull-up", "Goal 4 × 8 · BW", "4 of 4 sets",
+            "Date, ", "Time, ", "Duration, ", "Pull-up", "Goal 4 × 8 · BW", "4 of 4 sets",
             "Set 1, 8 reps, bodyweight",
         ] {
             let element = app.descendants(matching: .any).matching(labelContaining: text).firstMatch
@@ -1808,6 +1808,77 @@ final class HabitsUITests: XCTestCase {
         XCTAssertTrue(used.waitForExistence(timeout: 5))
     }
 
+    // MARK: - Edge cases (M10)
+
+    @MainActor
+    func testAWorkoutLeftRunningAsksToFinish() throws {
+        let app = XCUIApplication()
+        app.launchArguments += [
+            "-debug.testStore", "abandoned-\(UUID().uuidString)", "-debug.seedSampleData", "YES",
+            "-debug.disableAnimations", "YES", "-debug.sampleWorkoutMinutesAgo", "600",
+        ]
+        app.launch()
+        let ask = app.alerts["Finish this workout?"]
+        XCTAssertTrue(ask.waitForExistence(timeout: 10))
+        XCTAssertTrue(ask.staticTexts.matching(labelContaining: "no new set for 8 hours").firstMatch.exists)
+        XCTAssertFalse(ask.buttons["Discard"].exists)
+
+        // Keep going: it stays in progress and opening it doesn't ask again.
+        ask.buttons["Keep going"].tap()
+        app.buttons["space-gym"].tap()
+        app.buttons["gym-tab-history"].tap()
+        app.buttons["Resume"].tap()
+        XCTAssertTrue(app.navigationBars["CHEST and TRI"].waitForExistence(timeout: 5))
+        XCTAssertFalse(ask.waitForExistence(timeout: 2))
+
+        // Opening the app again asks again. Finish ends it at its last set.
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(ask.waitForExistence(timeout: 10))
+        ask.buttons["Finish"].tap()
+        XCTAssertTrue(ask.waitForNonExistence(timeout: 5))
+        if !app.buttons["gym-tab-history"].exists { app.buttons["space-gym"].tap() }
+        app.buttons["gym-tab-history"].tap()
+        XCTAssertFalse(app.buttons["Resume"].waitForExistence(timeout: 2))
+        let row = try XCTUnwrap(tappable(app, labelContaining: "CHEST and TRI, "))
+        XCTAssertFalse(row.label.contains("10h"))
+    }
+
+    @MainActor
+    func testAPastWorkoutSavesAsATemplateAndLosesEditTemplateWhenItsTemplateIsDeleted() throws {
+        let app = launchGym(seeded: true)
+        app.buttons.matching(labelContaining: "BACK and BI, ").firstMatch.tap()
+        let bar = app.navigationBars["BACK and BI"]
+        XCTAssertTrue(bar.waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, labelContaining: "Time, ").exists)
+        bar.buttons["More"].tap()
+        XCTAssertTrue(app.buttons["Edit template"].waitForExistence(timeout: 5))
+        app.buttons["Save as template"].tap()
+        let editor = app.navigationBars["Create template"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 5))
+        XCTAssertEqual(app.textFields["Template title"].value as? String, "BACK and BI 2")
+        editor.buttons["Save"].tap()
+        XCTAssertTrue(editor.waitForNonExistence(timeout: 5))
+        bar.buttons.firstMatch.tap()
+
+        // Delete the original template.
+        app.buttons["gym-tab-library"].tap()
+        XCTAssertTrue(app.buttons["BACK and BI 2"].waitForExistence(timeout: 5))
+        let original = app.buttons["BACK and BI"]
+        original.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)).press(
+            forDuration: 0.05, thenDragTo: original.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.5)),
+            withVelocity: .slow, thenHoldForDuration: 0.2)
+        app.buttons["Delete template"].tap()
+        XCTAssertTrue(original.waitForNonExistence(timeout: 5))
+
+        // Its workouts stay, without Edit template.
+        app.buttons["gym-tab-history"].tap()
+        app.buttons.matching(labelContaining: "BACK and BI, ").firstMatch.tap()
+        XCTAssertTrue(bar.waitForExistence(timeout: 5))
+        bar.buttons["More"].tap()
+        XCTAssertTrue(app.buttons["Save as template"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Edit template"].exists)
+    }
 }
 
 extension XCUIElementQuery {

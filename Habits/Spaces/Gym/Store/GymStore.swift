@@ -12,6 +12,8 @@ enum GymStoreError: Error, Equatable {
     case nameTaken
     /// The exercise is in a template or workout, so it can't be deleted. Merge it instead.
     case exerciseInUse
+    /// The workout has logged sets, so it can only be finished, not discarded.
+    case workoutHasSets
 }
 
 /// The one place Gym screens read and write data, so views stay thin.
@@ -32,6 +34,9 @@ final class GymStore {
     /// Goes up when a note is saved. Only the workout screen shows notes as they are typed, so it
     /// alone reads this, and lists don't refresh on every key.
     var noteRevision = 0
+
+    /// Abandoned workouts the user chose to keep going with since the app opened (10.1).
+    @ObservationIgnored var keptGoing: Set<UUID> = []
 
     /// Saves and refreshes every view that ran a query. Use this instead of `context.save()`.
     func save() throws {

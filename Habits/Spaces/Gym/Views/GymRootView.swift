@@ -162,6 +162,9 @@ struct GymRootView: View {
         do {
             let session = try store.startSession(from: template)
             open(session)
+        } catch GymStoreError.workoutInProgress {
+            // One workout at a time (10.5): ask to resume or finish the one in progress first.
+            unfinishedSession = try? store.inProgressSession()
         } catch {
             startFailed = true
         }

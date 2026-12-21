@@ -10,6 +10,13 @@
         static let finishedSessionCount = 30
         static let weeksOfHistory = 8
         /// Fixed ID of the in-progress sample session, so UI tests can deep-link to it.
+        /// How long ago today's workout started. `-debug.sampleWorkoutMinutesAgo 600` makes it one
+        /// left running, for testing the "Finish this workout?" question.
+        static var inProgressMinutesAgo: Int {
+            let minutes = UserDefaults.standard.integer(forKey: "debug.sampleWorkoutMinutesAgo")
+            return minutes > 0 ? minutes : 10
+        }
+
         static let inProgressSessionID = UUID(uuidString: "5A3B1E00-0000-4000-8000-0000000000A1")!
 
         /// Inserts the sample data and saves once. A larger `sessionCount` reaches further back
@@ -38,7 +45,7 @@
             // Today's workout: started 10 minutes ago, two sets logged on the first exercise.
             let current = builder.makeSession(
                 from: templates[0],
-                start: now.addingTimeInterval(-10 * 60),
+                start: now.addingTimeInterval(-Double(inProgressMinutesAgo) * 60),
                 progress: 1,
                 finish: false,
                 setLimit: 2
