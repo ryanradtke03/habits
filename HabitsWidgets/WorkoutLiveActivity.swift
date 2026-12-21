@@ -4,26 +4,13 @@ import SwiftUI
 import WidgetKit
 
 /// The workout in progress on the Lock Screen and in the Dynamic Island.
-///
-/// The Lock Screen card (L4) is a placeholder for now.
 struct WorkoutLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: WorkoutActivityAttributes.self) { context in
-            HStack {
-                VStack(alignment: .leading, spacing: Spacing.xs) {
-                    Text(context.attributes.title)
-                        .font(Font.ds.headline)
-                        .foregroundStyle(Color.ds.text)
-                    Text("\(context.state.setsDone) of \(context.state.setsPlanned) sets")
-                        .font(Font.ds.subheadline)
-                        .foregroundStyle(Color.ds.primary)
-                }
-                Spacer()
-                WorkoutTimer(startedAt: context.attributes.startedAt)
-                    .font(Font.ds.title.monospacedDigit())
-            }
-            .padding(Spacing.lg)
-            .activityBackgroundTint(Color.ds.bg)
+            LockScreenCard(attributes: context.attributes, state: context.state)
+                .activityBackgroundTint(Color.ds.bg)
+                .activitySystemActionForegroundColor(Color.ds.text)
+                .widgetURL(context.attributes.sessionURL)
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
@@ -58,6 +45,38 @@ struct WorkoutLiveActivity: Widget {
 
     /// Wide enough for "1:23:45". Without a limit the timer text takes the whole island.
     private static let compactTimerWidth: CGFloat = 64
+}
+
+/// Title, timer and sets done, on the Lock Screen and in notification banners (L4).
+struct LockScreenCard: View {
+    let attributes: WorkoutActivityAttributes
+    let state: WorkoutActivityAttributes.ContentState
+
+    var body: some View {
+        HStack(spacing: Spacing.md) {
+            SetsProgressRing(state: state)
+                .frame(width: Self.ringSize, height: Self.ringSize)
+            VStack(alignment: .leading, spacing: Spacing.xs) {
+                Text(attributes.title)
+                    .font(Font.ds.headline)
+                    .foregroundStyle(Color.ds.text)
+                    .lineLimit(1)
+                Text("\(state.setsDone) of \(state.setsPlanned) sets done")
+                    .font(Font.ds.subheadline.monospacedDigit())
+                    .foregroundStyle(Color.ds.primary)
+            }
+            Spacer(minLength: Spacing.sm)
+            WorkoutTimer(startedAt: attributes.startedAt)
+                .font(Font.ds.title.monospacedDigit())
+                .frame(maxWidth: Self.timerWidth, alignment: .trailing)
+        }
+        .padding(Spacing.lg)
+        .accessibilityElement(children: .combine)
+    }
+
+    private static let ringSize: CGFloat = 40
+    /// Wide enough for "1:23:45" at the title size.
+    private static let timerWidth: CGFloat = 130
 }
 
 /// The next planned set and a button that logs it without opening the app (L3 expanded view).
