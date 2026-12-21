@@ -157,4 +157,31 @@ struct EdgeCaseTests {
         #expect(before.groups[0].exercises.map(\.name) == ["Bench Press", "Dips"])
     }
 
+    // MARK: 10.4b
+
+    @Test func aPastWorkoutSavesAsANewTemplateWithItsStructureAndGoals() throws {
+        let session = try store.startSession(from: template, at: now)
+        try store.addExercise(
+            ExerciseDef(movement: "Cable Fly"), goal: .init(sets: 3, reps: 12, weight: 30), toNewGroup: "FLY",
+            in: session)
+        try store.finish(session)
+
+        let draft = TemplateDraft(templateFrom: session, existingTitles: try store.templateTitles())
+        #expect(draft.title == "PUSH 2")
+        #expect(draft.groups.allSatisfy { $0.source == nil && $0.exercises.allSatisfy { $0.source == nil } })
+        let copy = try store.createTemplate(from: draft)
+
+        #expect(copy.orderedGroups.map(\.title) == ["CHEST", "FLY"])
+        let goals = copy.orderedGroups.flatMap(\.orderedExercises).map {
+            "\($0.exerciseDef?.movement ?? "") \($0.goalSets)×\($0.goalReps) \($0.goalWeight ?? 0) \($0.isBodyweight)"
+        }
+        #expect(goals == ["Bench Press 4×8 185.0 false", "Dips 3×10 0.0 true", "Cable Fly 3×12 30.0 false"])
+        #expect(template.orderedGroups.count == 1)
+    }
+
+    @Test func unusedTitleNumbersATakenTitle() {
+        #expect(TemplateDraft.unusedTitle("LEGS", existingTitles: ["PUSH"]) == "LEGS")
+        #expect(TemplateDraft.unusedTitle("LEGS", existingTitles: ["legs", "LEGS 2"]) == "LEGS 3")
+    }
+
 }

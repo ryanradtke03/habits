@@ -3,6 +3,14 @@ import SwiftUI
 // MARK: - Saving
 
 extension TemplateEditorSheet {
+    var sheetTitle: String {
+        switch target {
+        case .newTemplate: "Create template"
+        case .template: "Edit template"
+        case .plan: "Edit plan"
+        }
+    }
+
     var existingTitles: [String] {
         switch target {
         case .newTemplate: (try? store.templateTitles()) ?? []

@@ -66,6 +66,8 @@ struct SessionDetailView: View {
         .sheet(item: $templateSheet) { sheet in
             switch sheet {
             case .edit(let template): TemplateEditorSheet(editing: template)
+            case .saveAsTemplate:
+                TemplateEditorSheet(templateFrom: session, existingTitles: (try? store.templateTitles()) ?? [])
             }
         }
         .alert("Couldn't save your changes", isPresented: $saveFailed) {
@@ -115,6 +117,11 @@ struct SessionDetailView: View {
                     Button("Edit template", systemImage: "square.and.pencil") { templateSheet = .edit(template) }
                 }
             }
+            ToolbarItem(placement: .secondaryAction) {
+                Button("Save as template", systemImage: "square.and.arrow.down.on.square") {
+                    templateSheet = .saveAsTemplate
+                }
+            }
         }
     }
 
@@ -146,10 +153,12 @@ struct SessionDetailView: View {
 /// The template sheets a past workout opens.
 private enum TemplateSheet: Identifiable {
     case edit(WorkoutTemplate)
+    case saveAsTemplate
 
     var id: String {
         switch self {
         case .edit(let template): "edit-\(template.uuid)"
+        case .saveAsTemplate: "save"
         }
     }
 }

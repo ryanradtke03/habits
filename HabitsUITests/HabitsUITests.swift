@@ -1844,6 +1844,41 @@ final class HabitsUITests: XCTestCase {
         XCTAssertFalse(row.label.contains("10h"))
     }
 
+    @MainActor
+    func testAPastWorkoutSavesAsATemplateAndLosesEditTemplateWhenItsTemplateIsDeleted() throws {
+        let app = launchGym(seeded: true)
+        app.buttons.matching(labelContaining: "BACK and BI, ").firstMatch.tap()
+        let bar = app.navigationBars["BACK and BI"]
+        XCTAssertTrue(bar.waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, labelContaining: "Time, ").exists)
+        bar.buttons["More"].tap()
+        XCTAssertTrue(app.buttons["Edit template"].waitForExistence(timeout: 5))
+        app.buttons["Save as template"].tap()
+        let editor = app.navigationBars["Create template"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 5))
+        XCTAssertEqual(app.textFields["Template title"].value as? String, "BACK and BI 2")
+        editor.buttons["Save"].tap()
+        XCTAssertTrue(editor.waitForNonExistence(timeout: 5))
+        bar.buttons.firstMatch.tap()
+
+        // Delete the original template.
+        app.buttons["gym-tab-library"].tap()
+        XCTAssertTrue(app.buttons["BACK and BI 2"].waitForExistence(timeout: 5))
+        let original = app.buttons["BACK and BI"]
+        original.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)).press(
+            forDuration: 0.05, thenDragTo: original.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.5)),
+            withVelocity: .slow, thenHoldForDuration: 0.2)
+        app.buttons["Delete template"].tap()
+        XCTAssertTrue(original.waitForNonExistence(timeout: 5))
+
+        // Its workouts stay, without Edit template.
+        app.buttons["gym-tab-history"].tap()
+        app.buttons.matching(labelContaining: "BACK and BI, ").firstMatch.tap()
+        XCTAssertTrue(bar.waitForExistence(timeout: 5))
+        bar.buttons["More"].tap()
+        XCTAssertTrue(app.buttons["Save as template"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Edit template"].exists)
+    }
 }
 
 extension XCUIElementQuery {
