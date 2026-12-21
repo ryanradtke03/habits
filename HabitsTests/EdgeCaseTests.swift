@@ -80,4 +80,25 @@ struct EdgeCaseTests {
         #expect(try store.session(id: empty.uuid) == nil)
     }
 
+    // MARK: 10.1b
+
+    @Test func finishingAnAbandonedWorkoutEndsItAtTheLastSet() throws {
+        let session = try store.startSession(from: template, at: now)
+        let lastSet = now.addingTimeInterval(50 * 60)
+        try store.logSet(on: try bench(session), reps: 8, weight: 185, at: now.addingTimeInterval(5 * 60))
+        try store.logSet(on: try bench(session), reps: 8, weight: 185, at: lastSet)
+
+        try store.finishAbandoned(session)
+
+        #expect(session.status == .finished)
+        #expect(session.finishedAt == lastSet)
+        #expect(SessionHistory.duration(of: session) == "50m")
+    }
+
+    @Test func anAbandonedWorkoutWithNoSetsEndsWhenItStarted() throws {
+        let session = try store.startSession(from: template, at: now)
+        try store.finishAbandoned(session)
+        #expect(session.finishedAt == now)
+    }
+
 }

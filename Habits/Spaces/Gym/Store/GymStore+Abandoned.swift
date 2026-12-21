@@ -28,6 +28,12 @@ extension GymStore {
         keptGoing.insert(session.uuid)
     }
 
+    /// Finishes a forgotten workout at its last set, not now, so its duration stays true. With no
+    /// sets it finishes when it started.
+    func finishAbandoned(_ session: Session) throws {
+        try finish(session, at: session.lastActivityAt)
+    }
+
     /// Deletes a workout with no sets logged. One with sets must be finished instead.
     ///
     /// Throws `GymStoreError.workoutHasSets` if any set was logged. If saving fails, it stays and the

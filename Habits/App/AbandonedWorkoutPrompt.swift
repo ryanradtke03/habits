@@ -38,12 +38,13 @@ struct AbandonedWorkoutPrompt: ViewModifier {
             }
     }
 
-    /// "PUSH has had no new set for 8 hours."
+    /// "PUSH has had no new set for 8 hours. Finishing ends it at its last set, 5:52 PM."
     static func message(for session: Session) -> String {
         guard session.setsLogged > 0 else {
             return "\(session.title) started over 8 hours ago and has no sets. Finish it or discard it."
         }
-        return "\(session.title) has had no new set for 8 hours."
+        let last = session.lastActivityAt.formatted(date: .omitted, time: .shortened)
+        return "\(session.title) has had no new set for 8 hours. Finishing ends it at its last set, \(last)."
     }
 
     private func check() {
@@ -53,7 +54,7 @@ struct AbandonedWorkoutPrompt: ViewModifier {
 
     private func finish(_ session: Session) {
         do {
-            try store.finish(session)
+            try store.finishAbandoned(session)
         } catch {
             saveFailed = true
         }
