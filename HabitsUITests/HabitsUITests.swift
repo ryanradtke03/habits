@@ -1731,6 +1731,34 @@ final class HabitsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Zercher Squat"].waitForExistence(timeout: 5))
     }
 
+    @MainActor
+    func testRenamingAnExerciseRenamesItInHistoryAndOffersAMergeForATakenName() throws {
+        let app = openExercises()
+        app.buttons["Squat"].tap()
+        XCTAssertTrue(app.navigationBars["Edit exercise"].waitForExistence(timeout: 5))
+        let movement = app.textFields["exercise-movement"]
+        movement.tap()
+        app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 5) + "Back Squat")
+        app.navigationBars["Edit exercise"].buttons["Save"].tap()
+        XCTAssertTrue(app.buttons["Back Squat"].waitForExistence(timeout: 5))
+
+        app.buttons["gym-tab-history"].tap()
+        app.buttons.matching(labelContaining: "LEGS, ").firstMatch.tap()
+        XCTAssertTrue(element(app, labelContaining: "Back Squat").waitForExistence(timeout: 5))
+        app.navigationBars["LEGS"].buttons.firstMatch.tap()
+
+        // The name of another exercise offers to merge instead.
+        app.buttons["gym-tab-library"].tap()
+        app.buttons["Back Squat"].tap()
+        movement.tap()
+        app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 10) + "leg press")
+        app.navigationBars["Edit exercise"].buttons["Save"].tap()
+        let merge = app.alerts["Merge with Leg Press?"]
+        XCTAssertTrue(merge.waitForExistence(timeout: 5))
+        merge.buttons["Cancel"].tap()
+        XCTAssertTrue(app.navigationBars["Edit exercise"].exists)
+    }
+
 }
 
 extension XCUIElementQuery {

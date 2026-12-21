@@ -65,4 +65,24 @@ struct ExerciseLibraryTests {
         #expect(exercises.filter(try #require(GymSearch("bench")).matches) == [bench, incline])
     }
 
+    // MARK: 9.2
+
+    @Test func renamingShowsEverywhere() throws {
+        try store.rename(bench, movement: " Flat Bench ", variant: " Barbell ")
+
+        #expect(bench.displayName == "Flat Bench (Barbell)")
+        #expect(TemplateDraft(template).groups[0].exercises[0].definition.displayName == "Flat Bench (Barbell)")
+        let past = try store.finishedSessions().map { SessionDetail($0).groups[0].exercises[0].name }
+        #expect(past == ["Flat Bench (Barbell)", "Flat Bench (Barbell)"])
+    }
+
+    @Test func aNameAnotherExerciseHasIsRefused() throws {
+        #expect(try store.exercise(movement: "bench press", variant: "incline", other: bench) == incline)
+        #expect(try store.exercise(movement: "Bench Press", variant: nil, other: bench) == nil)
+        #expect(throws: GymStoreError.nameTaken) {
+            try store.rename(bench, movement: "BENCH PRESS", variant: "Incline")
+        }
+        #expect(bench.displayName == "Bench Press")
+    }
+
 }
