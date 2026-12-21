@@ -101,4 +101,21 @@ struct EdgeCaseTests {
         #expect(session.finishedAt == now)
     }
 
+    // MARK: 10.2
+
+    @Test func aWorkoutPastMidnightBelongsToTheDayItStartedAndShowsBothDates() throws {
+        let session = try store.startSession(from: template, at: lateStart)
+        try store.finish(session, at: lateStart.addingTimeInterval(72 * 60))
+
+        #expect(SessionHistory.duration(of: session) == "1h 12m")
+        let range = SessionHistory.timeRange(
+            from: lateStart, to: session.finishedAt, calendar: calendar(), locale: Locale(identifier: "en_US"))
+        #expect(range.replacingOccurrences(of: "\u{202F}", with: " ") == "Dec 13, 11:40 PM – Dec 14, 12:52 AM")
+        let sameDay = SessionHistory.timeRange(
+            from: now, to: now.addingTimeInterval(3600), calendar: calendar(), locale: Locale(identifier: "en_US"))
+        #expect(sameDay.replacingOccurrences(of: "\u{202F}", with: " ") == "12:00 PM – 1:00 PM")
+        let sections = SessionHistory.sections(for: [session], now: now, calendar: calendar(firstWeekday: 1))
+        #expect(sections.map(\.title) == ["This Week"])
+    }
+
 }

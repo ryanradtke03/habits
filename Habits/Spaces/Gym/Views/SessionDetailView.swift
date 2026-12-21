@@ -141,7 +141,10 @@ private struct SessionSummary: View {
                 "Date",
                 value: detail.startedAt.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day().year())
             )
-            ListRow("Started", value: detail.startedAt.formatted(date: .omitted, time: .shortened))
+            ListRow(
+                detail.finishedAt == nil ? "Started" : "Time",
+                value: SessionHistory.timeRange(from: detail.startedAt, to: detail.finishedAt)
+            )
             if let finishedAt = detail.finishedAt {
                 ListRow("Duration", value: SessionHistory.duration(from: detail.startedAt, to: finishedAt))
             }

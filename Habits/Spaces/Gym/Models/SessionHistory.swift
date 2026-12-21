@@ -61,6 +61,22 @@ enum SessionHistory {
         session.finishedAt.map { duration(from: session.createdAt, to: $0) }
     }
 
+    /// When a workout ran: "5:30 PM – 6:40 PM", or with both dates when it went past midnight:
+    /// "Dec 11, 11:40 PM – Dec 12, 12:52 AM". Just the start time until it is finished.
+    static func timeRange(
+        from start: Date, to end: Date?, calendar: Calendar = .current, locale: Locale = .current
+    ) -> String {
+        let time = Date.FormatStyle(
+            date: .omitted, time: .shortened, locale: locale, calendar: calendar, timeZone: calendar.timeZone)
+        guard let end else { return start.formatted(time) }
+        guard !calendar.isDate(start, inSameDayAs: end) else {
+            return "\(start.formatted(time)) – \(end.formatted(time))"
+        }
+        let day = Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone)
+            .month(.abbreviated).day()
+        return "\(start.formatted(day)), \(start.formatted(time)) – \(end.formatted(day)), \(end.formatted(time))"
+    }
+
     /// The time between two moments, e.g. "1h 5m". Never negative.
     static func duration(from start: Date, to end: Date) -> String {
         let seconds = max(0, end.timeIntervalSince(start))
