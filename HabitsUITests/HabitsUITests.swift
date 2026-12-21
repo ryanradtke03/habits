@@ -1783,6 +1783,31 @@ final class HabitsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Calf Raise"].exists)
     }
 
+    @MainActor
+    func testOnlyUnusedExercisesDeleteWithASwipe() throws {
+        let app = openExercises()
+        addExercise("Arnold Press", in: app)
+        let unused = app.buttons["Arnold Press"]
+        XCTAssertTrue(unused.waitForExistence(timeout: 5))
+        unused.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)).press(
+            forDuration: 0.05, thenDragTo: unused.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.5)),
+            withVelocity: .slow, thenHoldForDuration: 0.2)
+        XCTAssertTrue(unused.waitForNonExistence(timeout: 5))
+
+        let used = app.buttons["Barbell Row"]
+        XCTAssertTrue(waitUntil { used.isHittable })
+        used.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)).press(
+            forDuration: 0.05, thenDragTo: used.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.5)),
+            withVelocity: .slow, thenHoldForDuration: 0.2)
+        let alert = app.alerts["Can't delete Barbell Row"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        XCTAssertTrue(alert.staticTexts.matching(labelContaining: "Used in").firstMatch.exists)
+        alert.buttons["Merge…"].tap()
+        XCTAssertTrue(app.navigationBars["Merge exercises"].waitForExistence(timeout: 5))
+        app.navigationBars["Merge exercises"].buttons["Cancel"].tap()
+        XCTAssertTrue(used.waitForExistence(timeout: 5))
+    }
+
 }
 
 extension XCUIElementQuery {

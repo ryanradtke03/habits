@@ -128,4 +128,15 @@ struct ExerciseLibraryTests {
         #expect(try store.exercise(movement: "Bench Press", variant: nil) == nil)
     }
 
+    // MARK: 9.4
+
+    @Test func onlyUnusedExercisesDelete() throws {
+        try store.delete(unused)
+        #expect(try store.exercise(movement: "Arnold Press", variant: nil) == nil)
+
+        #expect(throws: GymStoreError.exerciseInUse) { try store.delete(pressCopy) }
+        #expect(ExerciseUsage(pressCopy).inUseText == "Used in 1 session")
+        #expect(ExerciseUsage(bench).inUseText == "Used in 2 sessions and 1 template")
+        #expect(try store.exercise(movement: "bench-press", variant: nil) == pressCopy)
+    }
 }
