@@ -27,6 +27,7 @@ struct GymSessionView: View {
                 dismiss()
             } content: { session in
                 WorkoutSummarySheet(session: session)
+                    .zoomTransition(from: WorkoutSummarySheet.zoomID(for: session))
             }
             .dsHaptic(.finish, when: finished != nil)
         } else {

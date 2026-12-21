@@ -5,6 +5,9 @@ import SwiftUI
 struct WorkoutSummarySheet: View {
     let session: Session
 
+    /// The Finish button grows into this sheet (L8).
+    static func zoomID(for session: Session) -> String { "finish-\(session.uuid.uuidString)" }
+
     @Environment(GymStore.self) private var store
     @Environment(\.dismiss) private var dismiss
 

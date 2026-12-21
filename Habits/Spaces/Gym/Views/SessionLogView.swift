@@ -12,6 +12,7 @@ struct SessionLogView: View {
 
     @Environment(GymStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.zoomNamespace) private var zoomNamespace
 
     /// The one exercise that is open.
     @State private var expanded: PersistentIdentifier?
@@ -97,7 +98,14 @@ struct SessionLogView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             ToolbarItem(placement: .principal) { ElapsedTime(since: detail.startedAt) }
-            ToolbarItem(placement: .primaryAction) { finishButton }
+            // The summary sheet grows out of the whole glass button (L8). Marking the toolbar item,
+            // not the button inside it, keeps the morph smooth.
+            if let zoomNamespace {
+                ToolbarItem(placement: .primaryAction) { finishButton }
+                    .matchedTransitionSource(id: WorkoutSummarySheet.zoomID(for: session), in: zoomNamespace)
+            } else {
+                ToolbarItem(placement: .primaryAction) { finishButton }
+            }
         }
         .dsHaptic(.setLogged, trigger: loggedCount)
         .alert("Couldn't save that", isPresented: $saveFailed) {
