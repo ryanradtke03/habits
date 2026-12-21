@@ -88,7 +88,8 @@ struct ListRow<Accessory: View>: View {
         let layout =
             dynamicTypeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.xs))
-            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Spacing.md))
+            // With a subtitle the value sits at the middle of both lines, level with the chevron.
+            : AnyLayout(HStackLayout(alignment: subtitle == nil ? .firstTextBaseline : .center, spacing: Spacing.md))
 
         return layout {
             VStack(alignment: .leading, spacing: Spacing.xs) {
