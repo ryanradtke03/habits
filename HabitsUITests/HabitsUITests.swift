@@ -1681,6 +1681,133 @@ final class HabitsUITests: XCTestCase {
         XCTAssertTrue(done.waitForExistence(timeout: 5))
         XCTAssertTrue(done.staticTexts.matching(labelContaining: "Restored").firstMatch.exists)
     }
+
+    // MARK: - Exercise library (M9)
+
+    /// Opens Library › Exercises on sample data.
+    @MainActor
+    private func openExercises() -> XCUIApplication {
+        let app = launchGym(seeded: true)
+        app.buttons["gym-tab-library"].tap()
+        app.buttons["Exercises"].tap()
+        XCTAssertTrue(app.buttons["New exercise"].waitForExistence(timeout: 5))
+        return app
+    }
+
+    /// Adds an exercise from the Exercises list.
+    @MainActor
+    private func addExercise(_ movement: String, in app: XCUIApplication) {
+        app.buttons["New exercise"].tap()
+        let form = app.navigationBars["New exercise"]
+        XCTAssertTrue(form.waitForExistence(timeout: 5))
+        let field = app.textFields["exercise-movement"]
+        XCTAssertTrue(waitUntil { field.value(forKey: "hasKeyboardFocus") as? Bool == true })
+        app.typeText(movement)
+        form.buttons["Add"].tap()
+        XCTAssertTrue(form.waitForNonExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testTheExercisesListSearchesAndAddsExercises() throws {
+        let app = openExercises()
+        XCTAssertTrue(app.buttons["Curl – Hammer"].exists)
+        XCTAssertTrue(app.buttons["Curl – Hammer"].label.contains("Used "))
+        XCTAssertTrue(app.staticTexts["Bench Press"].exists)
+
+        // Search finds a movement or a variant.
+        _ = search(app, for: "hammer")
+        XCTAssertTrue(app.buttons["Curl – Hammer"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Squat"].isHittable)
+        cancelSearch(app)
+
+        addExercise("Zercher Squat", in: app)
+        let added = app.buttons["Zercher Squat"]
+        XCTAssertTrue(added.waitForExistence(timeout: 5))
+        XCTAssertTrue(added.label.contains("Not used yet"))
+
+        // The switch is remembered.
+        app.buttons["gym-tab-history"].tap()
+        app.buttons["gym-tab-library"].tap()
+        XCTAssertTrue(app.buttons["Zercher Squat"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testRenamingAnExerciseRenamesItInHistoryAndOffersAMergeForATakenName() throws {
+        let app = openExercises()
+        app.buttons["Squat"].tap()
+        XCTAssertTrue(app.navigationBars["Edit exercise"].waitForExistence(timeout: 5))
+        let movement = app.textFields["exercise-movement"]
+        movement.tap()
+        app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 5) + "Back Squat")
+        app.navigationBars["Edit exercise"].buttons["Save"].tap()
+        XCTAssertTrue(app.buttons["Back Squat"].waitForExistence(timeout: 5))
+
+        app.buttons["gym-tab-history"].tap()
+        app.buttons.matching(labelContaining: "LEGS, ").firstMatch.tap()
+        XCTAssertTrue(element(app, labelContaining: "Back Squat").waitForExistence(timeout: 5))
+        app.navigationBars["LEGS"].buttons.firstMatch.tap()
+
+        // The name of another exercise offers to merge instead.
+        app.buttons["gym-tab-library"].tap()
+        app.buttons["Back Squat"].tap()
+        movement.tap()
+        app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 10) + "leg press")
+        app.navigationBars["Edit exercise"].buttons["Save"].tap()
+        let merge = app.alerts["Merge with Leg Press?"]
+        XCTAssertTrue(merge.waitForExistence(timeout: 5))
+        merge.buttons["Cancel"].tap()
+        XCTAssertTrue(app.navigationBars["Edit exercise"].exists)
+    }
+
+    @MainActor
+    func testPossibleDuplicatesMergeIntoTheNameKept() throws {
+        let app = openExercises()
+        XCTAssertFalse(app.descendants(matching: .any)["possible-duplicates"].exists)
+        addExercise("calf-raise", in: app)
+        let duplicates = app.buttons.matching(labelContaining: "Calf Raise · calf-raise").firstMatch
+        XCTAssertTrue(duplicates.waitForExistence(timeout: 5))
+
+        duplicates.tap()
+        let sheet = app.navigationBars["Merge exercises"]
+        XCTAssertTrue(sheet.waitForExistence(timeout: 5))
+        XCTAssertFalse(sheet.buttons["Merge"].isEnabled)
+        app.buttons.matching(labelContaining: "Calf Raise, Used").firstMatch.tap()
+        sheet.buttons["Merge"].tap()
+        XCTAssertTrue(app.staticTexts["Merge into Calf Raise?"].waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, labelContaining: "Updates 0 templates and 0 sessions").exists)
+        app.sheets.buttons["Merge"].firstMatch.tap()
+
+        XCTAssertTrue(sheet.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(duplicates.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["calf-raise"].exists)
+        XCTAssertTrue(app.buttons["Calf Raise"].exists)
+    }
+
+    @MainActor
+    func testOnlyUnusedExercisesDeleteWithASwipe() throws {
+        let app = openExercises()
+        addExercise("Arnold Press", in: app)
+        let unused = app.buttons["Arnold Press"]
+        XCTAssertTrue(unused.waitForExistence(timeout: 5))
+        unused.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)).press(
+            forDuration: 0.05, thenDragTo: unused.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.5)),
+            withVelocity: .slow, thenHoldForDuration: 0.2)
+        XCTAssertTrue(unused.waitForNonExistence(timeout: 5))
+
+        let used = app.buttons["Barbell Row"]
+        XCTAssertTrue(waitUntil { used.isHittable })
+        used.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)).press(
+            forDuration: 0.05, thenDragTo: used.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.5)),
+            withVelocity: .slow, thenHoldForDuration: 0.2)
+        let alert = app.alerts["Can't delete Barbell Row"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        XCTAssertTrue(alert.staticTexts.matching(labelContaining: "Used in").firstMatch.exists)
+        alert.buttons["Merge…"].tap()
+        XCTAssertTrue(app.navigationBars["Merge exercises"].waitForExistence(timeout: 5))
+        app.navigationBars["Merge exercises"].buttons["Cancel"].tap()
+        XCTAssertTrue(used.waitForExistence(timeout: 5))
+    }
+
 }
 
 extension XCUIElementQuery {

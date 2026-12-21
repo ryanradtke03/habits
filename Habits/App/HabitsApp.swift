@@ -33,7 +33,7 @@ struct HabitsApp: App {
             if DebugFlags.resetSettings {
                 for key in [
                     AppSettings.weightStepKey, AppSettings.weekStartKey, AppSettings.hapticsKey,
-                    AppSettings.lastBackupKey,
+                    AppSettings.lastBackupKey, LibrarySection.storageKey,
                 ] {
                     UserDefaults.standard.removeObject(forKey: key)
                 }

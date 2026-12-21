@@ -35,8 +35,8 @@
             return URL.temporaryDirectory.appending(path: "\(name).store")
         }
 
-        /// Put every setting back to its default at launch, so UI tests start the same way each
-        /// time. Set with `-debug.resetSettings YES`.
+        /// Put every setting, and the Library's Templates | Exercises switch, back to its default at
+        /// launch, so UI tests start the same way each time. Set with `-debug.resetSettings YES`.
         static var resetSettings: Bool {
             UserDefaults.standard.bool(forKey: "debug.resetSettings")
         }

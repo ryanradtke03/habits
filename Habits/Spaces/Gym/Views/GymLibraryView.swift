@@ -13,10 +13,18 @@ struct GymLibraryView: View {
     @Environment(GymStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    @AppStorage(LibrarySection.storageKey) private var section = LibrarySection.templates
     @State private var swipedRow: WorkoutTemplate?
     @State private var deleteFailed = false
 
     var body: some View {
+        switch section {
+        case .templates: templatesList
+        case .exercises: ExerciseLibraryView(search: search)
+        }
+    }
+
+    @ViewBuilder private var templatesList: some View {
         let templates = (try? store.templates()) ?? []
 
         Group {
@@ -48,6 +56,8 @@ struct GymLibraryView: View {
 
     private var emptyState: some View {
         ScrollView {
+            LibrarySwitch()
+                .padding(Spacing.lg)
             EmptyState(
                 "No templates yet",
                 systemImage: "books.vertical",
@@ -64,6 +74,7 @@ struct GymLibraryView: View {
         ScrollView {
             VStack(spacing: Spacing.section) {
                 if canCreate {
+                    LibrarySwitch()
                     GroupedSection {
                         ListRow("Create template", icon: "plus", action: onCreateTemplate)
                     }
