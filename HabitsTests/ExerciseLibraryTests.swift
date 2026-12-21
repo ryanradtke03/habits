@@ -1,0 +1,68 @@
+import Foundation
+import SwiftData
+import Testing
+
+@testable import Habits
+
+/// Managing the exercise library (M9): the list, rename, duplicates, merge and delete.
+@MainActor
+struct ExerciseLibraryTests {
+    let context: ModelContext
+    let store: GymStore
+    let template: WorkoutTemplate
+    let bench = ExerciseDef(movement: "Bench Press")
+    let incline = ExerciseDef(movement: "Bench Press", variant: "Incline")
+    let pressCopy = ExerciseDef(movement: "bench-press")
+    let squat = ExerciseDef(movement: "Squat")
+    let unused = ExerciseDef(movement: "Arnold Press")
+    private let start = Date(timeIntervalSince1970: 1_797_010_200)
+
+    /// PUSH: Bench Press and Incline. One finished workout of it, and one more with the copy
+    /// "bench-press" (made by hand in a template-less way) and a set on it.
+    init() throws {
+        context = ModelContext(try AppModelContainer.inMemory())
+        store = GymStore(context: context)
+        [bench, incline, pressCopy, squat, unused].forEach(context.insert)
+        template = WorkoutTemplate(title: "PUSH")
+        context.insert(template)
+        let group = TemplateGroup(title: "CHEST", order: 0)
+        template.groups = [group]
+        group.exercises = [
+            TemplateExercise(exerciseDef: bench, goalSets: 4, goalReps: 8, goalWeight: 185, order: 0),
+            TemplateExercise(exerciseDef: incline, goalSets: 3, goalReps: 10, goalWeight: 60, order: 1),
+        ]
+        try store.save()
+        let first = try store.startSession(from: template, at: start)
+        try store.logSet(on: try #require(first.groups.first?.orderedExercises.first), reps: 8, weight: 185)
+        try store.finish(first, at: start.addingTimeInterval(3600))
+        let second = try store.startSession(from: template, at: start.addingTimeInterval(86_400))
+        let copy = try store.addExercise(pressCopy, goal: .init(weight: 135), to: try #require(second.groups.first))
+        try store.logSet(on: copy, reps: 5, weight: 135, note: "Heavy")
+        try store.finish(second, at: start.addingTimeInterval(90_000))
+    }
+
+    // MARK: 9.1
+
+    @Test func listIsAToZByMovementWithVariantsUnderEach() {
+        let sections = ExerciseLibrary.sections(for: [squat, incline, unused, bench])
+        #expect(sections.map(\.movement) == ["Arnold Press", "Bench Press", "Squat"])
+        #expect(sections[1].exercises.map(\.listName) == ["Bench Press", "Bench Press – Incline"])
+    }
+
+    @Test func usageCountsWorkoutsAndTemplatesOnceEach() {
+        let second = start.addingTimeInterval(86_400)
+        #expect(ExerciseUsage(bench) == ExerciseUsage(sessions: 2, templates: 1, lastUsedAt: second))
+        #expect(ExerciseUsage(pressCopy) == ExerciseUsage(sessions: 1, templates: 0, lastUsedAt: second))
+        #expect(ExerciseUsage(unused) == ExerciseUsage())
+        #expect(ExerciseUsage(unused).summary() == "Not used yet")
+        #expect(ExerciseUsage(sessions: 0, templates: 2).summary() == "In 2 templates, not done yet")
+        #expect(ExerciseUsage(bench).summary(now: start).hasPrefix("Used 2 times · last "))
+    }
+
+    @Test func searchFindsAMovementOrAVariant() throws {
+        let exercises = [bench, incline, squat]
+        #expect(exercises.filter(try #require(GymSearch("incline")).matches) == [incline])
+        #expect(exercises.filter(try #require(GymSearch("bench")).matches) == [bench, incline])
+    }
+
+}

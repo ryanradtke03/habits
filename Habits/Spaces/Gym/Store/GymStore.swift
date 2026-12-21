@@ -8,6 +8,10 @@ enum GymStoreError: Error, Equatable {
     case workoutInProgress
     /// The template is missing something, or its name is taken.
     case incompleteTemplate
+    /// Another exercise already has this name, or the name is empty. Merge them instead.
+    case nameTaken
+    /// The exercise is in a template or workout, so it can't be deleted. Merge it instead.
+    case exerciseInUse
 }
 
 /// The one place Gym screens read and write data, so views stay thin.
@@ -36,7 +40,7 @@ final class GymStore {
     }
 
     /// Runs a fetch that the calling view tracks.
-    private func fetch<Model: PersistentModel>(_ descriptor: FetchDescriptor<Model>) throws -> [Model] {
+    func fetch<Model: PersistentModel>(_ descriptor: FetchDescriptor<Model>) throws -> [Model] {
         _ = revision
         return try context.fetch(descriptor)
     }
@@ -105,11 +109,16 @@ final class GymStore {
     /// The exercise with this movement and variant, or nil if there is none. Upper and lower case
     /// and spaces around them don't matter, and a blank variant is the same as none.
     func exercise(movement: String, variant: String?) throws -> ExerciseDef? {
+        try exercises(movement: movement, variant: variant).first
+    }
+
+    /// Every exercise with this movement and variant, by the same rule as `exercise(movement:variant:)`.
+    func exercises(movement: String, variant: String?) throws -> [ExerciseDef] {
         func isSame(_ lhs: String?, _ rhs: String?) -> Bool {
             (lhs ?? "").trimmed.localizedCaseInsensitiveCompare((rhs ?? "").trimmed) == .orderedSame
         }
         return try fetch(FetchDescriptor<ExerciseDef>())
-            .first { isSame($0.movement, movement) && isSame($0.variant, variant) }
+            .filter { isSame($0.movement, movement) && isSame($0.variant, variant) }
     }
 
     // MARK: - Writes

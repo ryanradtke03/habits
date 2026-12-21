@@ -1681,6 +1681,56 @@ final class HabitsUITests: XCTestCase {
         XCTAssertTrue(done.waitForExistence(timeout: 5))
         XCTAssertTrue(done.staticTexts.matching(labelContaining: "Restored").firstMatch.exists)
     }
+
+    // MARK: - Exercise library (M9)
+
+    /// Opens Library › Exercises on sample data.
+    @MainActor
+    private func openExercises() -> XCUIApplication {
+        let app = launchGym(seeded: true)
+        app.buttons["gym-tab-library"].tap()
+        app.buttons["Exercises"].tap()
+        XCTAssertTrue(app.buttons["New exercise"].waitForExistence(timeout: 5))
+        return app
+    }
+
+    /// Adds an exercise from the Exercises list.
+    @MainActor
+    private func addExercise(_ movement: String, in app: XCUIApplication) {
+        app.buttons["New exercise"].tap()
+        let form = app.navigationBars["New exercise"]
+        XCTAssertTrue(form.waitForExistence(timeout: 5))
+        let field = app.textFields["exercise-movement"]
+        XCTAssertTrue(waitUntil { field.value(forKey: "hasKeyboardFocus") as? Bool == true })
+        app.typeText(movement)
+        form.buttons["Add"].tap()
+        XCTAssertTrue(form.waitForNonExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testTheExercisesListSearchesAndAddsExercises() throws {
+        let app = openExercises()
+        XCTAssertTrue(app.buttons["Curl – Hammer"].exists)
+        XCTAssertTrue(app.buttons["Curl – Hammer"].label.contains("Used "))
+        XCTAssertTrue(app.staticTexts["Bench Press"].exists)
+
+        // Search finds a movement or a variant.
+        _ = search(app, for: "hammer")
+        XCTAssertTrue(app.buttons["Curl – Hammer"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Squat"].isHittable)
+        cancelSearch(app)
+
+        addExercise("Zercher Squat", in: app)
+        let added = app.buttons["Zercher Squat"]
+        XCTAssertTrue(added.waitForExistence(timeout: 5))
+        XCTAssertTrue(added.label.contains("Not used yet"))
+
+        // The switch is remembered.
+        app.buttons["gym-tab-history"].tap()
+        app.buttons["gym-tab-library"].tap()
+        XCTAssertTrue(app.buttons["Zercher Squat"].waitForExistence(timeout: 5))
+    }
+
 }
 
 extension XCUIElementQuery {
