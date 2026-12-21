@@ -184,4 +184,10 @@ struct EdgeCaseTests {
         #expect(TemplateDraft.unusedTitle("LEGS", existingTitles: ["legs", "LEGS 2"]) == "LEGS 3")
     }
 
+    // MARK: 10.5
+
+    @Test func aSecondWorkoutCantStartWhileOneIsInProgress() throws {
+        try store.startSession(from: template, at: now)
+        #expect(throws: GymStoreError.workoutInProgress) { try store.startSession(from: template) }
+    }
 }
